@@ -133,7 +133,7 @@ describe("saved imports cannot be saved a second time", () => {
     const claim = source.split("async function claimIngestJob")[1]!.split("export const ")[0]!;
     expect(claim).toContain('if (previous === "committed") throw new Error');
     expect(claim).toContain('.eq("status", previous)');
-    for (const action of ["commitResource", "commitLessonAudio", "commitAuto"]) {
+    for (const action of ["commitRoster", "commitResource", "commitLessonAudio", "commitAuto"]) {
       const body = source.split(`export const ${action} =`)[1]!.split("export const ")[0]!;
       const handler = body.split(".handler(")[1]!;
       const claimAt = handler.indexOf("await claimIngestJob(context.supabase, data.jobId, context.userId)");
@@ -141,6 +141,15 @@ describe("saved imports cannot be saved a second time", () => {
       expect(claimAt, action).toBeLessThan(handler.indexOf(".insert("));
       expect(handler, action).toContain("await reopenJob();");
     }
+  });
+});
+
+describe("a student list saved twice does not duplicate students", () => {
+  it("the spreadsheet import skips students already in the class", () => {
+    const source = readFileSync("src/lib/seating-configs.functions.ts", "utf8");
+    const body = source.split("export const importStudents =")[1]!.split("export const ")[0]!;
+    expect(body).toContain("if (taken.has(key)) continue;");
+    expect(body.indexOf("if (taken.has(key)) continue;")).toBeLessThan(body.indexOf(".insert(rows)"));
   });
 });
 

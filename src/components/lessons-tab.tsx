@@ -1,10 +1,15 @@
-import { useState, useRef } from "react";
-import { ACCEPT_AUDIO, validateUploadFile } from "@/lib/upload-accept";
+import { useEffect, useRef, useState } from "react";
+import {
+  ACCEPT_LESSON_AUDIO, extensionForRecording, formatDuration, isLessonAudioFile,
+  lessonAudioContentType, pickRecordingFormat,
+} from "@/lib/lesson-audio";
+import { hebrewDateTime } from "@/lib/hebrew-date";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   Mic, Square, Upload, Loader2, Sparkles, Trash2, FileAudio, FileText, ExternalLink,
+  Play, ListChecks, ClipboardCheck, Clock, CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +23,7 @@ import { splitAudioForTranscription } from "@/lib/audio-split";
 import {
   listLessonTranscripts, createLessonRecording, deleteLessonTranscript,
   getLessonUploadUrl, transcribeAndSummarize, generateResourceFromTranscript,
-  summarizeLessonParts, syncLessonToCurriculum,
+  summarizeLessonParts, syncLessonToCurriculum, getLessonAudioUrl, summarizeLessonRecording,
   type LessonTranscript,
 } from "@/lib/lessons.functions";
 
@@ -58,45 +63,105 @@ function RecordOrUpload({ classId, onCreated }: { classId: string; onCreated: ()
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [recording, setRecording] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const getUrl = useServerFn(getLessonUploadUrl);
   const create = useServerFn(createLessonRecording);
   const transcribe = useServerFn(transcribeAndSummarize);
   const summarize = useServerFn(summarizeLessonParts);
+  const aiSummary = useServerFn(summarizeLessonRecording);
   const syncCurriculum = useServerFn(syncLessonToCurriculum);
 
+  // האזנה לקובץ שנבחר או הוקלט, לפני ההעלאה
+  useEffect(() => {
+    if (!file) { setPreviewUrl(null); return; }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  // עוזבים את המסך באמצע הקלטה — משחררים את המיקרופון
+  useEffect(() => () => {
+    const mr = recRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.onstop = null;
+      mr.stream.getTracks().forEach((t) => t.stop());
+      mr.stop();
+    }
+  }, []);
+
   async function startRec() {
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("הדפדפן הזה לא תומך בהקלטה. אפשר להקליט באפליקציית ההקלטות של הטלפון ולבחור את הקובץ.");
+      return;
+    }
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      console.error(e);
+      const name = e instanceof DOMException ? e.name : "";
+      toast.error(
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "אין הרשאה למיקרופון. אשר גישה למיקרופון בהגדרות הדפדפן ונסה שוב."
+          : name === "NotFoundError"
+            ? "לא נמצא מיקרופון במכשיר."
+            : "לא ניתן להפעיל את המיקרופון.",
+      );
+      return;
+    }
+    try {
+      // iPhone לא מקליט WebM — בוחרים פורמט שהדפדפן הזה תומך בו
+      const format = pickRecordingFormat((m) => MediaRecorder.isTypeSupported(m));
+      const mr = format ? new MediaRecorder(stream, { mimeType: format.mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        const f = new File([blob], `lesson-${Date.now()}.webm`, { type: "audio/webm" });
-        setFile(f);
         stream.getTracks().forEach((t) => t.stop());
+        const type = (mr.mimeType || format?.mimeType || "audio/webm").split(";")[0] ?? "audio/webm";
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size < 1024) { toast.error("ההקלטה קצרה מדי — נסה להקליט שוב."); return; }
+        setFile(new File([blob], `lesson-${Date.now()}.${extensionForRecording(type)}`, { type }));
       };
+      mr.onerror = () => toast.error("ההקלטה נקטעה. נסה שוב.");
       mr.start();
       recRef.current = mr;
+      setElapsed(0);
       setRecording(true);
     } catch (e) {
       console.error(e);
-      toast.error("אין גישה למיקרופון");
+      stream.getTracks().forEach((t) => t.stop());
+      toast.error("לא ניתן להתחיל הקלטה בדפדפן הזה. אפשר לבחור קובץ שמע במקום.");
     }
   }
   function stopRec() {
-    recRef.current?.stop();
+    const mr = recRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
     setRecording(false);
+  }
+
+  function chooseFile(f: File | null) {
+    if (!f) return;
+    if (!isLessonAudioFile(f)) { toast.error(`הקובץ "${f.name}" אינו קובץ שמע`); return; }
+    if (f.size === 0) { toast.error(`הקובץ "${f.name}" ריק — בחר קובץ אחר`); return; }
+    if (f.size > 400 * 1024 * 1024) { toast.error("הקובץ גדול מ-400MB"); return; }
+    setFile(f);
   }
 
   async function upload() {
     if (!file) { toast.error("בחר או הקלט קובץ"); return; }
     if (!title.trim()) { toast.error("הוסף כותרת לשיעור"); return; }
-    const check = validateUploadFile(file, ACCEPT_AUDIO, 400);
-    if (!check.ok) { toast.error(check.message); return; }
     setBusy(true);
     try {
       setStage("מכין את ההקלטה…");
@@ -113,7 +178,7 @@ function RecordOrUpload({ classId, onCreated }: { classId: string; onCreated: ()
         const { path, token } = await getUrl({ data: { filename: safe } });
         const { error: upErr } = await supabase.storage
           .from("lesson-recordings")
-          .uploadToSignedUrl(path, token, part.file, { contentType: part.file.type });
+          .uploadToSignedUrl(path, token, part.file, { contentType: lessonAudioContentType(part.file) });
         if (upErr) throw upErr;
         const partTitle = part.total > 1
           ? `${title.trim()} — חלק ${part.index} מתוך ${part.total}`
@@ -147,6 +212,10 @@ function RecordOrUpload({ classId, onCreated }: { classId: string; onCreated: ()
           }
           const first = ids[0];
           if (first) {
+            setStage("מפיק נקודות מרכזיות והחלטות…");
+            await aiSummary({ data: { id: first } })
+              .catch((e) => toast.error(e instanceof Error ? e.message : "סיכום ה-AI נכשל"));
+            onCreated();
             setStage("מסנכרן עם ההספק והתכנית הלימודית…");
             const sync = await syncCurriculum({ data: { transcript_id: first } });
             if (sync.next_unit) toast.success(`סונכרן — היחידה הבאה: ${sync.next_unit}`);
@@ -174,37 +243,49 @@ function RecordOrUpload({ classId, onCreated }: { classId: string; onCreated: ()
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Mic className="h-4 w-4 text-amber" /> הקלטה / העלאה של שיעור
         </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-          <div>
-            <Label className="text-xs">כותרת השיעור</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)}
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            <Label className="text-xs" htmlFor="lesson-title">כותרת השיעור</Label>
+            <Input id="lesson-title" value={title} onChange={(e) => setTitle(e.target.value)}
               placeholder='למשל: "ברכות דף ל"ב — שיעור יום שני"' />
           </div>
-          <div className="flex items-end">
+          <div className="grid grid-cols-2 items-end gap-2 sm:flex">
             {!recording ? (
-              <Button type="button" variant="outline" onClick={startRec}>
+              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={startRec} disabled={busy}>
                 <Mic className="ms-1 h-4 w-4" /> הקלט
               </Button>
             ) : (
-              <Button type="button" variant="destructive" onClick={stopRec}>
-                <Square className="ms-1 h-4 w-4" /> עצור
+              <Button type="button" variant="destructive" className="h-11 sm:h-9" onClick={stopRec}>
+                <Square className="ms-1 h-4 w-4" /> עצור · {formatDuration(elapsed)}
               </Button>
             )}
-          </div>
-          <div className="flex items-end">
-            <label className="inline-flex">
-              <input type="file" accept={ACCEPT_AUDIO} className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <Button type="button" variant="outline" asChild>
-                <span><Upload className="ms-1 h-4 w-4" /> בחר קובץ</span>
-              </Button>
-            </label>
+            <input ref={fileInputRef} type="file" accept={ACCEPT_LESSON_AUDIO} className="sr-only"
+              aria-label="בחירת קובץ שמע" tabIndex={-1}
+              onChange={(e) => { chooseFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+            <Button type="button" variant="outline" className="h-11 sm:h-9" disabled={recording || busy}
+              onClick={() => fileInputRef.current?.click()}>
+              <Upload className="ms-1 h-4 w-4" /> בחר קובץ
+            </Button>
           </div>
         </div>
+        {recording && (
+          <p className="text-xs text-destructive" role="status">
+            מקליט… השאר את המסך פתוח עד שתלחץ ״עצור״.
+          </p>
+        )}
         {file && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <FileAudio className="h-3 w-3" /> {file.name} · {(file.size / 1024 / 1024).toFixed(1)}MB
-            <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setFile(null)}>נקה</Button>
+          <div className="space-y-2 rounded-md border bg-muted/30 p-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
+              <span className="flex min-w-0 items-center gap-1">
+                <FileAudio className="h-3 w-3 shrink-0" />
+                <span className="truncate" dir="ltr">{file.name}</span>
+                <span className="shrink-0">· {(file.size / 1024 / 1024).toFixed(1)}MB</span>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setFile(null)}>נקה</Button>
+            </div>
+            {previewUrl && (
+              <audio controls preload="metadata" src={previewUrl} className="w-full" aria-label="האזנה לקובץ שנבחר" />
+            )}
           </div>
         )}
         <div className="flex justify-end">
@@ -233,6 +314,24 @@ function LessonCard({ lesson, classId }: { lesson: LessonTranscript; classId: st
   const [open, setOpen] = useState(false);
   const [genType, setGenType] = useState<"worksheet" | "question_bank" | "riddle" | "lesson_plan">("worksheet");
   const [extra, setExtra] = useState("");
+
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState(false);
+  const audioFn = useServerFn(getLessonAudioUrl);
+  const aiFn = useServerFn(summarizeLessonRecording);
+  const playMut = useMutation({
+    mutationFn: () => audioFn({ data: { id: lesson.id } }),
+    onSuccess: (r) => { setAudioError(false); setAudioUrl(r.url); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "לא ניתן לפתוח את ההקלטה"),
+  });
+  const aiMut = useMutation({
+    mutationFn: () => aiFn({ data: { id: lesson.id } }),
+    onSuccess: () => { toast.success("סיכום ה-AI עודכן"); qc.invalidateQueries({ queryKey: ["lessons", classId] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "סיכום ה-AI נכשל"),
+  });
+  const decisions = Array.isArray(lesson.decisions) ? lesson.decisions : [];
+  const keyPoints = Array.isArray(lesson.key_points) ? lesson.key_points : [];
+  const isLaterPart = (lesson.part_index ?? 1) > 1;
 
   const del = useServerFn(deleteLessonTranscript);
   const transcribe = useServerFn(transcribeAndSummarize);
@@ -263,16 +362,46 @@ function LessonCard({ lesson, classId }: { lesson: LessonTranscript; classId: st
   return (
     <Card>
       <CardContent className="space-y-2 pt-4">
-        <div className="flex items-center gap-2">
-          <div className="font-semibold">{lesson.title}</div>
-          <Badge variant={lesson.status === "done" ? "default" : lesson.status === "failed" ? "destructive" : "secondary"}>
-            {statusLabel}
-          </Badge>
-          <Button size="sm" variant="ghost" className="ms-auto text-destructive"
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 break-words font-semibold">{lesson.title}</span>
+              <Badge variant={lesson.status === "done" ? "default" : lesson.status === "failed" ? "destructive" : "secondary"}>
+                {statusLabel}
+              </Badge>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" aria-hidden /> {hebrewDateTime(lesson.created_at)}</span>
+              {lesson.duration_seconds ? (
+                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" aria-hidden /> {formatDuration(lesson.duration_seconds)}</span>
+              ) : null}
+              {lesson.part_total && lesson.part_total > 1 ? <span>חלק {lesson.part_index} מתוך {lesson.part_total}</span> : null}
+            </div>
+          </div>
+          <Button size="sm" variant="ghost" className="shrink-0 text-destructive" aria-label={`מחק את ההקלטה ${lesson.title}`}
             onClick={() => { if (confirm("למחוק את ההקלטה והתמלול?")) delMut.mutate(); }}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
+        {lesson.audio_path && (
+          audioUrl ? (
+            <div className="space-y-1">
+              <audio controls autoPlay preload="metadata" src={audioUrl} className="w-full"
+                aria-label={`השמעת ${lesson.title}`} onError={() => setAudioError(true)} />
+              {audioError && (
+                <p className="text-xs text-destructive">
+                  הדפדפן הזה לא מנגן את סוג הקובץ.{" "}
+                  <a className="underline" href={audioUrl} target="_blank" rel="noreferrer">פתח את ההקלטה בלשונית חדשה</a>
+                </p>
+              )}
+            </div>
+          ) : (
+            <Button size="sm" variant="outline" className="h-10 sm:h-8" onClick={() => playMut.mutate()} disabled={playMut.isPending}>
+              {playMut.isPending ? <Loader2 className="ms-1 h-3 w-3 animate-spin" /> : <Play className="ms-1 h-3 w-3" />}
+              השמע הקלטה
+            </Button>
+          )
+        )}
         {lesson.status === "failed" && lesson.error && (
           <div className="text-xs text-destructive">{lesson.error}</div>
         )}
@@ -285,15 +414,44 @@ function LessonCard({ lesson, classId }: { lesson: LessonTranscript; classId: st
         {lesson.status === "done" && (
           <>
             {lesson.summary && (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap line-clamp-3">{lesson.summary}</p>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{lesson.summary}</p>
             )}
-            {lesson.key_points?.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {lesson.key_points.slice(0, 4).map((k, i) => (
-                  <Badge key={i} variant="outline" className="text-[10px]">{k}</Badge>
-                ))}
-                {lesson.key_points.length > 4 && (
-                  <Badge variant="outline" className="text-[10px]">+{lesson.key_points.length - 4}</Badge>
+            {(keyPoints.length > 0 || lesson.ai_summary_at) && (
+              <div className="grid gap-3 sm:grid-cols-2" data-testid="lesson-ai-summary">
+                <section className="rounded-md border bg-muted/30 p-3">
+                  <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+                    <ListChecks className="h-4 w-4 text-primary" aria-hidden /> נקודות מרכזיות
+                  </h4>
+                  {keyPoints.length > 0 ? (
+                    <ul className="list-disc space-y-1 ps-5 text-sm">
+                      {keyPoints.map((k, i) => <li key={i}>{k}</li>)}
+                    </ul>
+                  ) : <p className="text-xs text-muted-foreground">לא זוהו נקודות מרכזיות.</p>}
+                </section>
+                <section className="rounded-md border bg-muted/30 p-3">
+                  <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+                    <ClipboardCheck className="h-4 w-4 text-amber" aria-hidden /> החלטות
+                  </h4>
+                  {decisions.length > 0 ? (
+                    <ul className="list-disc space-y-1 ps-5 text-sm">
+                      {decisions.map((d, i) => <li key={i}>{d}</li>)}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {lesson.ai_summary_at ? "לא נקבעו החלטות בשיעור הזה." : "לחץ ״סכם עם AI״ כדי לזהות החלטות שנקבעו בשיעור."}
+                    </p>
+                  )}
+                </section>
+              </div>
+            )}
+            {!isLaterPart && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => aiMut.mutate()} disabled={aiMut.isPending}>
+                  {aiMut.isPending ? <Loader2 className="ms-1 h-3 w-3 animate-spin" /> : <Sparkles className="ms-1 h-3 w-3" />}
+                  {lesson.ai_summary_at ? "רענן סיכום AI" : "סכם עם AI"}
+                </Button>
+                {lesson.ai_summary_at && (
+                  <span className="text-[11px] text-muted-foreground">סוכם ב-AI · {hebrewDateTime(lesson.ai_summary_at)}</span>
                 )}
               </div>
             )}

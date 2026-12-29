@@ -902,7 +902,9 @@ async function generateExamQuestions(
 
 const rosterCommitSchema = z.object({
   jobId: uuid,
-  class_id: uuid,
+  class_id: uuid.optional().nullable(),
+  /** כשלא נבחרה כיתה קיימת — מקימים כיתה חדשה בשם הזה. */
+  new_class_name: z.string().trim().max(100).optional().nullable(),
   students: z.array(z.object({
     name: z.string().min(1).max(100),
     first_name: z.string().max(60).optional().nullable(),
@@ -924,56 +926,77 @@ export const commitRoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => rosterCommitSchema.parse(d))
   .handler(async ({ data, context }) => {
-    // verify ownership of class
-    const { data: cls } = await context.supabase
-      .from("classes").select("id").eq("id", data.class_id).eq("owner_id", context.userId).maybeSingle();
-    if (!cls) throw new Error("הכיתה לא נמצאה");
-
-    // existing roster, for field-level merge instead of blind insert
-    const { data: existing } = await context.supabase
-      .from("students")
-      .select("id, name, national_id")
-      .eq("class_id", data.class_id);
-
-    const index = buildMatchIndex(existing);
-
-    let inserted = 0;
-    let updated = 0;
-
-    for (const s of data.students) {
-      const fields = studentFieldsFromRow(s);
-      const matchId = resolveMatch(index, s);
-
-      if (matchId) {
-        // field-level merge: only non-empty incoming values overwrite; every
-        // field absent from the uploaded file keeps its stored value
-        const patch = mergePatch(fields);
-        if (Object.keys(patch).length > 0) {
-          const { error } = await context.supabase
-            .from("students").update(patch as never).eq("id", matchId);
-          if (error) { console.error("[DB]", error); throw new Error("הפעולה נכשלה."); }
-        }
-        updated += 1;
-      } else {
-        const { data: ins, error } = await context.supabase
-          .from("students")
-          .insert({ class_id: data.class_id, ...fields } as never)
-          .select("id")
-          .single();
-        if (error) { console.error("[DB]", error); throw new Error("הפעולה נכשלה."); }
-        inserted += 1;
-        rememberMatch(index, s, (ins as { id: string }).id);
-      }
+    const supabase = context.supabase;
+    let classId = data.class_id ?? "";
+    const newClassName = (data.new_class_name ?? "").trim();
+    if (classId) {
+      // verify ownership of class
+      const { data: cls } = await supabase
+        .from("classes").select("id").eq("id", classId).eq("owner_id", context.userId).maybeSingle();
+      if (!cls) throw new Error("הכיתה לא נמצאה");
+    } else if (!newClassName) {
+      throw new Error("בחר כיתה או הזן שם לכיתה חדשה");
     }
 
-    // cleanup
-    await context.supabase.storage.from("ingest-staging")
-      .remove([(await context.supabase.from("ingest_jobs").select("source_path").eq("id", data.jobId).maybeSingle()).data?.source_path ?? ""]).catch(() => {});
-    await context.supabase.from("ingest_jobs")
-      .update({ status: "committed", committed_at: new Date().toISOString() } as never)
-      .eq("id", data.jobId);
+    // the import is marked as saved before anything is written, so it cannot be saved twice
+    const reopenJob = await claimIngestJob(context.supabase, data.jobId, context.userId);
+    try {
+      let createdClass = false;
+      if (!classId) {
+        const { createOwnedClass } = await import("./class-create.server");
+        classId = (await createOwnedClass(supabase, context.userId, newClassName)).id;
+        createdClass = true;
+      }
 
-    return { ok: true, inserted, updated };
+      // existing roster, for field-level merge instead of blind insert
+      const { data: existing } = await supabase
+        .from("students")
+        .select("id, name, national_id")
+        .eq("class_id", classId);
+
+      const index = buildMatchIndex(existing);
+
+      let inserted = 0;
+      let updated = 0;
+
+      for (const s of data.students) {
+        const fields = studentFieldsFromRow(s);
+        const matchId = resolveMatch(index, s);
+
+        if (matchId) {
+          // field-level merge: only non-empty incoming values overwrite; every
+          // field absent from the uploaded file keeps its stored value
+          const patch = mergePatch(fields);
+          if (Object.keys(patch).length > 0) {
+            const { error } = await supabase
+              .from("students").update(patch as never).eq("id", matchId);
+            if (error) { console.error("[DB]", error); throw new Error("הפעולה נכשלה."); }
+          }
+          updated += 1;
+        } else {
+          const { data: ins, error } = await supabase
+            .from("students")
+            .insert({ class_id: classId, ...fields } as never)
+            .select("id")
+            .single();
+          if (error) { console.error("[DB]", error); throw new Error("הפעולה נכשלה."); }
+          inserted += 1;
+          rememberMatch(index, s, (ins as { id: string }).id);
+        }
+      }
+
+      // cleanup
+      const { data: jobRow } = await supabase
+        .from("ingest_jobs").select("source_path").eq("id", data.jobId).maybeSingle();
+      const sourcePath = (jobRow as { source_path: string } | null)?.source_path;
+      if (sourcePath) await supabase.storage.from("ingest-staging").remove([sourcePath]).catch(() => {});
+      await supabase.from("ingest_jobs").update({ class_id: classId } as never).eq("id", data.jobId);
+
+      return { ok: true, inserted, updated, class_id: classId, created_class: createdClass };
+    } catch (e) {
+      await reopenJob();
+      throw e;
+    }
   });
 
 /**

@@ -5,6 +5,7 @@ import { logInfo } from "@/lib/logger.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { previousGradeName, defaultAcademicYear } from "@/lib/year-rollover";
+import { resolveInstitutionId } from "./class-create.server";
 import {
   type ClassMetrics,
   EMPTY_METRICS,
@@ -23,16 +24,6 @@ async function assertClassEditable(supabase: SupabaseClient<Database>, classId: 
     .maybeSingle();
   if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
   if (data?.status === "archived") throw new Error(ARCHIVED_MSG);
-}
-
-async function resolveInstitutionId(supabase: SupabaseClient<Database>, userId: string) {
-  const { data } = await supabase
-    .from("user_roles")
-    .select("institution_id")
-    .eq("user_id", userId)
-    .not("institution_id", "is", null)
-    .limit(1);
-  return data?.[0]?.institution_id ?? null;
 }
 
 export const listClasses = createServerFn({ method: "GET" })

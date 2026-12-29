@@ -20,6 +20,7 @@ import { listConfigs, saveConfig, loadConfig, deleteConfig } from "@/lib/seating
 import { exportClassGrades, exportClassAttendance, exportResourcesMeta } from "@/lib/data-export.functions";
 import { hebrewDateTime } from "@/lib/hebrew-date";
 import { RosterImportDialog } from "@/components/roster-import-dialog";
+import { StudentFilesMenu } from "@/components/student-files-menu";
 
 type Student = {
   id: string; name: string;
@@ -166,6 +167,7 @@ export function ImportExportBar({ classId, mode = "all" }: { classId: string; mo
     <div className="flex flex-wrap items-center gap-2">
       {mode !== "seating" && (
         <>
+      <StudentFilesMenu classId={classId} />
       <RosterImportDialog classId={classId} existingNames={existingNames} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

@@ -1933,9 +1933,11 @@ export type Database = {
       }
       lesson_transcripts: {
         Row: {
+          ai_summary_at: string | null
           audio_path: string | null
           class_id: string
           created_at: string
+          decisions: NonNullable<Json>
           duration_seconds: number | null
           embedding: string | null
           error: string | null
@@ -1953,9 +1955,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_summary_at?: string | null
           audio_path?: string | null
           class_id: string
           created_at?: string
+          decisions?: NonNullable<Json>
           duration_seconds?: number | null
           embedding?: string | null
           error?: string | null
@@ -1972,9 +1976,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_summary_at?: string | null
           audio_path?: string | null
           class_id?: string
           created_at?: string
+          decisions?: NonNullable<Json>
           duration_seconds?: number | null
           embedding?: string | null
           error?: string | null

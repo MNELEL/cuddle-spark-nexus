@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callLovableAI } from "./ai-gateway.server";
+import { isLessonAudioFilename, transcriptionFormat } from "./lesson-audio";
+import { summarizeLessonText } from "./lesson-summary.server";
 
 const uuid = z.string().uuid();
 
@@ -15,6 +17,9 @@ export type LessonTranscript = {
   transcript: string;
   summary: string;
   key_points: string[];
+  /** החלטות ומשימות שנקבעו בשיעור — מסיכום ה-AI. */
+  decisions: string[];
+  ai_summary_at: string | null;
   status: "pending" | "transcribing" | "done" | "failed";
   error: string | null;
   /** שיוך לקבוצת חלקים כשהקלטה כבדה פוצלה אוטומטית. */
@@ -26,7 +31,7 @@ export type LessonTranscript = {
 };
 
 const LESSON_COLUMNS =
-  "id,owner_id,class_id,title,audio_path,duration_seconds,transcript,summary,key_points,status,error,part_group_id,part_index,part_total,created_at,updated_at";
+  "id,owner_id,class_id,title,audio_path,duration_seconds,transcript,summary,key_points,decisions,ai_summary_at,status,error,part_group_id,part_index,part_total,created_at,updated_at";
 
 export const listLessonTranscripts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -94,13 +99,6 @@ export const deleteLessonTranscript = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Recording formats the lesson uploader accepts; the storage bucket also limits type and size. */
-const LESSON_AUDIO_EXTENSIONS = ["mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "webm", "weba", "mp4", "amr", "3gp", "wma"];
-function isLessonAudioFilename(name: string): boolean {
-  const ext = name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "";
-  return LESSON_AUDIO_EXTENSIONS.includes(ext);
-}
-
 /** Generates a signed upload URL so the client can upload audio directly. */
 export const getLessonUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -114,6 +112,61 @@ export const getLessonUploadUrl = createServerFn({ method: "POST" })
       .storage.from("lesson-recordings").createSignedUploadUrl(path);
     if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה."); }
     return { path: signed.path, token: signed.token };
+  });
+
+/** Short-lived link for playing a saved recording; only its owner can read the file. */
+export const getLessonAudioUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase
+      .from("lesson_transcripts").select("audio_path").eq("id", data.id).maybeSingle();
+    const path = (row as { audio_path: string | null } | null)?.audio_path;
+    if (!path) throw new Error("לא נמצא קובץ שמע להקלטה הזו");
+    const { data: signed, error } = await context.supabase
+      .storage.from("lesson-recordings").createSignedUrl(path, 600);
+    if (error || !signed) { console.error("[Storage Error]", error); throw new Error("לא ניתן לפתוח את ההקלטה."); }
+    return { url: signed.signedUrl };
+  });
+
+/**
+ * סיכום AI להקלטה (Lovable AI Gateway): נקודות מרכזיות והחלטות מתוך התמלול.
+ * בהקלטה שפוצלה לחלקים הסיכום נבנה מכל החלקים ונשמר על החלק הראשון.
+ */
+export const summarizeLessonRecording = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("lesson_transcripts").select(LESSON_COLUMNS).eq("id", data.id).maybeSingle();
+    if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה."); }
+    if (!row) throw new Error("השיעור לא נמצא");
+    const lesson = row as unknown as LessonTranscript;
+
+    let parts = [lesson];
+    if (lesson.part_group_id) {
+      const { data: rows } = await context.supabase
+        .from("lesson_transcripts").select(LESSON_COLUMNS)
+        .eq("part_group_id", lesson.part_group_id).order("part_index", { ascending: true });
+      if (rows && rows.length > 0) parts = rows as unknown as LessonTranscript[];
+    }
+    const ready = parts.filter((p) => p.status === "done" && p.transcript);
+    const target = ready[0];
+    if (!target) throw new Error("אין תמלול זמין עדיין");
+    const transcript = ready.length > 1
+      ? ready.map((p) => `=== חלק ${p.part_index ?? 1} ===\n${p.transcript}`).join("\n\n")
+      : target.transcript;
+    const title = target.title.replace(/ — חלק \d+ מתוך \d+$/, "");
+
+    const result = await summarizeLessonText({ title, transcript });
+    const { error: uerr } = await context.supabase.from("lesson_transcripts")
+      .update({
+        summary: result.summary, key_points: result.key_points, decisions: result.decisions,
+        ai_summary_at: new Date().toISOString(),
+      } as never)
+      .eq("id", target.id);
+    if (uerr) { console.error("[DB Error]", uerr); throw new Error("שגיאה בשמירת הסיכום"); }
+    return { ok: true, id: target.id, ...result };
   });
 
 /** Runs transcription + summary + key points using Gemini multimodal. */
@@ -167,7 +220,7 @@ export const transcribeAndSummarize = createServerFn({ method: "POST" })
           { role: "system", content: system },
           { role: "user", content: [
             { type: "text", text: "תמלל וסכם את ההקלטה הבאה של השיעור:" },
-            { type: "input_audio", input_audio: { data: b64, format: mime.includes("wav") ? "wav" : mime.includes("mp3") ? "mp3" : "webm" } },
+            { type: "input_audio", input_audio: { data: b64, format: transcriptionFormat(audioPath, mime) } },
           ] },
         ],
         jsonResponse: true,

@@ -110,10 +110,24 @@ export const importStudents = createServerFn({ method: "POST" })
     })).min(1).max(500),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const rows = data.students.map((s) => ({ class_id: data.class_id, ...s }));
-    const { error } = await context.supabase.from("students").insert(rows);
-    if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
-    return { ok: true, count: rows.length };
+    // תלמיד שכבר קיים בכיתה לא נשמר שוב — כך ששמירה כפולה של אותו ייבוא לא יוצרת כפילויות
+    const { data: existing, error: ee } = await context.supabase
+      .from("students").select("name").eq("class_id", data.class_id);
+    if (ee) { console.error("[DB Error]", ee); throw new Error("הפעולה נכשלה. נסה שוב."); }
+    const clean = (n: string) => n.replace(/\s+/g, " ").trim();
+    const taken = new Set((existing ?? []).map((s) => clean(s.name)));
+    const rows: Array<(typeof data.students)[number] & { class_id: string }> = [];
+    for (const s of data.students) {
+      const key = clean(s.name);
+      if (taken.has(key)) continue;
+      taken.add(key);
+      rows.push({ class_id: data.class_id, ...s });
+    }
+    if (rows.length > 0) {
+      const { error } = await context.supabase.from("students").insert(rows);
+      if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
+    }
+    return { ok: true, count: rows.length, skipped: data.students.length - rows.length };
   });
 export const generateSeatingCandidates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

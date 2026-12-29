@@ -88,6 +88,27 @@ describe.skipIf(!hasTestEnv)("RLS: direct writes cannot forge or cross-link reco
     expect(goodPoints.error).toBeNull();
   });
 
+  it("grades and discipline records are only saved for a student of that class", async () => {
+    const date = "2026-01-06";
+    const badGrade = await owner.client.from("grades")
+      .insert({ class_id: ownClassId, student_id: otherStudentId, subject: "גמרא", value: 90, max_value: 100, date }).select("id");
+    expect(badGrade.error).not.toBeNull();
+    const goodGrade = await owner.client.from("grades")
+      .insert({ class_id: ownClassId, student_id: ownStudentId, subject: "גמרא", value: 90, max_value: 100, date }).select("id");
+    expect(goodGrade.error).toBeNull();
+    const moved = await owner.client.from("grades")
+      .update({ student_id: otherStudentId }).eq("id", goodGrade.data![0]!.id).select("id");
+    expect(moved.error).not.toBeNull();
+
+    const event = { type: "negative", category: "התנהגות", severity: 1, description: "בדיקה", date };
+    const badEvent = await owner.client.from("discipline_events")
+      .insert({ class_id: ownClassId, student_id: otherStudentId, ...event }).select("id");
+    expect(badEvent.error).not.toBeNull();
+    const goodEvent = await owner.client.from("discipline_events")
+      .insert({ class_id: ownClassId, student_id: ownStudentId, ...event }).select("id");
+    expect(goodEvent.error).toBeNull();
+  });
+
   it("a class cannot be attached to an institution its owner does not belong to", async () => {
     const upd = await owner.client.from("classes")
       .update({ institution_id: institutionId }).eq("id", ownClassId).select("id");

@@ -17,6 +17,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StudentFilesMenu } from "@/components/student-files-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +76,8 @@ const KIND_HINT: Record<IngestKind, string> = {
   lesson_audio: "לדוגמה: הקלטת שיעור של 20–40 דקות; יופקו תמלול, סיכום ושאלות מבחן.",
 };
 
+const NEW_CLASS_VALUE = "__new__";
+
 function IngestPage() {
   const search = useSearch({ from: "/_authenticated/ingest" });
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -92,7 +95,8 @@ function IngestPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Sparkles className="h-6 w-6 text-primary" />
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">העלאה חכמה</h1>
-          <Button asChild variant="outline" size="sm" className="ms-auto">
+          <span className="ms-auto"><StudentFilesMenu {...(classId ? { classId } : {})} /></span>
+          <Button asChild variant="outline" size="sm">
             <Link to="/resources"><BookMarked className="ms-1 h-4 w-4" /> לכל חומרי הספרייה</Link>
           </Button>
         </div>
@@ -176,7 +180,8 @@ function DropZone({
   const requiresClass = kind === "roster" || kind === "lesson_audio";
 
   async function onFile(file: File) {
-    if (requiresClass && !classId) { toast.error("בחר כיתה קודם"); return; }
+    // רשימת תלמידים אפשר להעלות גם בלי כיתה — בשלב הסקירה בוחרים כיתה או מקימים חדשה
+    if (kind === "lesson_audio" && !classId) { toast.error("בחר כיתה קודם"); return; }
     const check = validateUploadFile(file, accept);
     if (!check.ok) { toast.error(check.message); return; }
     setBusy(true);
@@ -224,7 +229,7 @@ function DropZone({
             <div>
               <Label className="text-xs">כיתה</Label>
               <Select value={classId ?? ""} onValueChange={setClassId}>
-                <SelectTrigger><SelectValue placeholder="בחר כיתה" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={kind === "roster" ? "בחר כיתה (או הקם חדשה בהמשך)" : "בחר כיתה"} /></SelectTrigger>
                 <SelectContent>
                   {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
@@ -410,6 +415,8 @@ function RosterPreview({ job, classes, preferredClassId, onDone }: {
   const [rows, setRows] = useState((ex.students ?? []).map((s) => ({ ...s, include: s.include !== false })));
   const [errorCount, setErrorCount] = useState(0);
   const [classId, setClassId] = useState<string>(preferredClassId ?? job.class_id ?? "");
+  const [newClassName, setNewClassName] = useState("");
+  const qc = useQueryClient();
   const commit = useServerFn(commitRoster);
   const remap = useServerFn(remapRosterTabular);
   const remapM = useMutation({
@@ -442,9 +449,14 @@ function RosterPreview({ job, classes, preferredClassId, onDone }: {
       }));
       if (!included.length) throw new Error("לא נבחרו תלמידים");
       if (!classId) throw new Error("בחר כיתה");
+      if (classId === NEW_CLASS_VALUE) {
+        if (!newClassName.trim()) throw new Error("הזן שם לכיתה החדשה");
+        return commit({ data: { jobId: job.id, new_class_name: newClassName.trim(), students: included } });
+      }
       return commit({ data: { jobId: job.id, class_id: classId, students: included } });
     },
     onSuccess: (r) => {
+      if (r.created_class) void qc.invalidateQueries({ queryKey: ["classes"] });
       toast.success(
         r.updated > 0
           ? `נוספו ${r.inserted} תלמידים, עודכנו ${r.updated}`
@@ -463,14 +475,21 @@ function RosterPreview({ job, classes, preferredClassId, onDone }: {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex items-center gap-3">
-          <Label className="text-sm">כיתה:</Label>
-          <div className="w-56">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label className="text-sm" htmlFor="roster-target-class">כיתה:</Label>
+          <div className="w-56 max-w-full">
             <Select value={classId} onValueChange={setClassId}>
-              <SelectTrigger><SelectValue placeholder="בחר כיתה" /></SelectTrigger>
-              <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              <SelectTrigger id="roster-target-class"><SelectValue placeholder="בחר כיתה" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NEW_CLASS_VALUE}>כיתה חדשה…</SelectItem>
+                {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
             </Select>
           </div>
+          {classId === NEW_CLASS_VALUE && (
+            <Input className="w-56 max-w-full" aria-label="שם הכיתה החדשה" placeholder="שם הכיתה החדשה"
+              maxLength={100} value={newClassName} onChange={(e) => setNewClassName(e.target.value)} />
+          )}
         </div>
 
         {tabular && (

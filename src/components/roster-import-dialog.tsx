@@ -56,7 +56,7 @@ export function RosterImportDialog({
     mutationFn: () => imp({ data: { class_id: classId, students: result.students } }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["students", classId] });
-      toast.success(`יובאו ${r.count} תלמידים`);
+      toast.success(r.skipped > 0 ? `יובאו ${r.count} תלמידים · ${r.skipped} כבר היו בכיתה` : `יובאו ${r.count} תלמידים`);
       setOpen(false);
       setRows([]);
       setHeaders([]);
