@@ -128,7 +128,8 @@ export const importStudentFiles = createServerFn({ method: "POST" })
       }
       if (inserts.length > 0) {
         const { data: ins, error: ie } = await supabase
-          .from("students").insert(inserts as never).select("id, name, national_id");
+          // defaultToNull: false — שורה בלי גובה/שורה/פינה מקבלת את ברירת המחדל ולא NULL
+          .from("students").insert(inserts as never, { defaultToNull: false }).select("id, name, national_id");
         if (ie) { console.error("[DB Error]", ie); throw new Error("הייבוא נכשל. נסה שוב."); }
         for (const r of ins ?? []) rememberMatch(index, { name: r.name, national_id: r.national_id }, r.id);
       }

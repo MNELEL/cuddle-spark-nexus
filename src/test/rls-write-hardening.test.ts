@@ -109,6 +109,17 @@ describe.skipIf(!hasTestEnv)("RLS: direct writes cannot forge or cross-link reco
     expect(goodEvent.error).toBeNull();
   });
 
+  it("a student file where only some rows set seating details is saved in one go", async () => {
+    const ins = await owner.client.from("students").insert([
+      { class_id: ownClassId, name: "ייבוא עם פינה", corner_pref: true, height: "high" },
+      { class_id: ownClassId, name: "ייבוא בלי פרטים" },
+    ] as never, { defaultToNull: false }).select("name, height, corner_pref");
+    expect(ins.error).toBeNull();
+    const plain = ins.data?.find((s) => s.name === "ייבוא בלי פרטים");
+    expect(plain?.height).toBe("mid");
+    expect(plain?.corner_pref).toBe(false);
+  });
+
   it("a class cannot be attached to an institution its owner does not belong to", async () => {
     const upd = await owner.client.from("classes")
       .update({ institution_id: institutionId }).eq("id", ownClassId).select("id");
