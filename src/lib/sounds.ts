@@ -1,4 +1,11 @@
 import { getSharedAudioContext } from "@/lib/warm-dashboard-media";
+import successFanfare from "@/assets/sounds/success-fanfare.mp3.asset.json";
+import victoryBell from "@/assets/sounds/victory-bell.mp3.asset.json";
+import notificationChime from "@/assets/sounds/notification-chime.mp3.asset.json";
+import classroomRingtone from "@/assets/sounds/classroom-ringtone.mp3.asset.json";
+import randomAlarm from "@/assets/sounds/random-alarm.mp3.asset.json";
+import warningTone from "@/assets/sounds/warning-tone.mp3.asset.json";
+import longAlarm from "@/assets/sounds/long-alarm.mp3.asset.json";
 
 export type SoundCategory = "achievement" | "transition" | "music";
 
@@ -12,7 +19,8 @@ type Recipe =
   | { kind: "beep"; freq: number; duration: number; type?: OscillatorType }
   | { kind: "chime"; notes: number[]; gap?: number; duration?: number }
   | { kind: "alarm"; cycles: number }
-  | { kind: "arpeggio"; notes: number[]; gap: number; repeats: number };
+  | { kind: "arpeggio"; notes: number[]; gap: number; repeats: number }
+  | { kind: "file"; url: string };
 
 export type SoundDef = {
   id: string;
@@ -50,6 +58,22 @@ export const SOUND_LIBRARY: SoundDef[] = [
   { id: "alert", label: "התראה", description: "התראה דחופה", emoji: "🚨", category: "transition",
     recipe: { kind: "alarm", cycles: 3 } },
 
+  // צלילים מוכנים שהתקבלו מהדרייב של המלמד
+  { id: "drive_success", label: "פנפרת הצלחה", description: "פנפרה קצרה להישג מיוחד", emoji: "🏆", category: "achievement",
+    recipe: { kind: "file", url: successFanfare.url } },
+  { id: "drive_victory", label: "פעמון ניצחון", description: "פעמון חגיגי לסיום משימה", emoji: "🔔", category: "achievement",
+    recipe: { kind: "file", url: victoryBell.url } },
+  { id: "drive_notification", label: "צליל הודעה", description: "צליל קצר וברור לעדכון", emoji: "📣", category: "transition",
+    recipe: { kind: "file", url: notificationChime.url } },
+  { id: "drive_ringtone", label: "צלצול כיתתי", description: "צלצול מלא למעבר בין שיעורים", emoji: "🔔", category: "transition",
+    recipe: { kind: "file", url: classroomRingtone.url } },
+  { id: "drive_alarm", label: "אזעקה קצרה", description: "אזעקה ברורה לתשומת לב מיידית", emoji: "🚨", category: "transition",
+    recipe: { kind: "file", url: randomAlarm.url } },
+  { id: "drive_warning", label: "אזהרה", description: "צליל אזהרה קצר לפני מעבר", emoji: "⚠️", category: "transition",
+    recipe: { kind: "file", url: warningTone.url } },
+  { id: "drive_long_alarm", label: "צלצול ממושך", description: "צלצול ארוך לסיום טיימר או שיעור", emoji: "⏰", category: "transition",
+    recipe: { kind: "file", url: longAlarm.url } },
+
   // מוזיקה כללית
   { id: "tefilla", label: "לפני תפילה", description: "צליל עדין ומרגיע", emoji: "🕊️", category: "music",
     recipe: { kind: "chime", notes: [N.c5, N.g5, N.c6], duration: 0.9 } },
@@ -81,6 +105,81 @@ export function defaultSoundFor(eventKey: string): string {
   return SOUND_EVENTS.find((e) => e.key === eventKey)?.defaultSound ?? "point";
 }
 
+export type SoundPack = {
+  id: string;
+  label: string;
+  description: string;
+  emoji: string;
+  /** Applied to every event when the pack is selected; each event can still be adjusted afterwards. */
+  volume: number;
+  sounds: Record<SoundEventKey, string>;
+};
+
+/** Ready-made mappings that let the הרב change the whole classroom soundscape in one action. */
+export const SOUND_PACKS: SoundPack[] = [
+  {
+    id: "classic", label: "הערכה המקורית", emoji: "🎼", volume: 0.6,
+    description: "הצלילים המוכרים של המערכת, בעוצמה מאוזנת.",
+    sounds: {
+      points_awarded: "point", badge_awarded: "fanfare", reward_redeemed: "applause",
+      campaign_complete: "level_up", timer_end: "end", lesson_transition: "start",
+      attention: "silence", study_background: "calm_loop",
+    },
+  },
+  {
+    id: "school", label: "צלצולים והתראות", emoji: "🔔", volume: 0.75,
+    description: "ערכת צלילים מהדרייב: צלצול כיתתי, הודעות, אזהרות ופנפרות.",
+    sounds: {
+      points_awarded: "drive_notification", badge_awarded: "drive_success", reward_redeemed: "drive_victory",
+      campaign_complete: "drive_success", timer_end: "drive_long_alarm", lesson_transition: "drive_ringtone",
+      attention: "drive_warning", study_background: "calm_loop",
+    },
+  },
+  {
+    id: "gentle", label: "ערכה עדינה", emoji: "🕊️", volume: 0.35,
+    description: "צלילים רכים ועוצמה נמוכה יותר, לכיתה רגועה.",
+    sounds: {
+      points_awarded: "point", badge_awarded: "applause", reward_redeemed: "tefilla",
+      campaign_complete: "level_up", timer_end: "break", lesson_transition: "start",
+      attention: "work", study_background: "calm_loop",
+    },
+  },
+  {
+    id: "energetic", label: "ערכה נמרצת", emoji: "🎺", volume: 0.9,
+    description: "צלצולים ופנפרות בעוצמה גבוהה יותר, לפעילות ולעידוד.",
+    sounds: {
+      points_awarded: "drive_notification", badge_awarded: "drive_success", reward_redeemed: "drive_victory",
+      campaign_complete: "fanfare", timer_end: "drive_alarm", lesson_transition: "drive_ringtone",
+      attention: "drive_warning", study_background: "niggun",
+    },
+  },
+];
+
+export type SoundPackUpdate = {
+  event_key: SoundEventKey;
+  sound_id: string;
+  enabled: boolean;
+  volume: number;
+  duration_scale: number;
+};
+
+/** Builds the full pack write set without changing unrelated event preferences. */
+export function buildSoundPackUpdates(
+  pack: SoundPack,
+  current: Array<{ event_key: string; enabled: boolean; duration_scale: number; sound_id?: string; volume?: number }>,
+): SoundPackUpdate[] {
+  return SOUND_EVENTS.map((ev) => {
+    const existing = current.find((p) => p.event_key === ev.key);
+    return {
+      event_key: ev.key,
+      sound_id: pack.sounds[ev.key],
+      enabled: existing?.enabled ?? true,
+      volume: pack.volume,
+      duration_scale: existing?.duration_scale ?? 1,
+    };
+  });
+}
+
 /* ------------------------------- playback ------------------------------- */
 
 const MUTE_KEY = "app-sounds-muted";
@@ -106,6 +205,41 @@ export function setMasterVolume(v: number) {
 /* --------------------- uploaded (custom) sounds registry --------------------- */
 
 const customUrls = new Map<string, string>();
+const activeAudio = new Set<HTMLAudioElement>();
+const activeOscillators = new Set<OscillatorNode>();
+const playbackListeners = new Set<() => void>();
+let lastPlaying = false;
+
+function notifyPlaybackChange() {
+  const playing = activeAudio.size > 0 || activeOscillators.size > 0;
+  if (playing === lastPlaying) return;
+  lastPlaying = playing;
+  playbackListeners.forEach((listener) => listener());
+}
+
+/** Subscribes a stop button to real playback state, including scheduled Web Audio tones. */
+export function subscribeSoundPlayback(listener: () => void): () => void {
+  playbackListeners.add(listener);
+  return () => playbackListeners.delete(listener);
+}
+
+export function isSoundPlaying(): boolean {
+  return activeAudio.size > 0 || activeOscillators.size > 0;
+}
+
+/** Stops every sound started here: uploaded files, Drive pack files and synthesized tones. */
+export function stopAllSounds() {
+  for (const audio of [...activeAudio]) {
+    activeAudio.delete(audio);
+    try { audio.pause(); } catch { /* audio already released */ }
+    try { audio.currentTime = 0; } catch { /* metadata may not be loaded yet */ }
+  }
+  for (const oscillator of [...activeOscillators]) {
+    try { oscillator.stop(); } catch { /* oscillator already stopped */ }
+  }
+  activeOscillators.clear();
+  notifyPlaybackChange();
+}
 
 /** Caches a signed playback URL for an uploaded sound so `playSound` can use it. */
 export function registerCustomSoundUrl(soundId: string, url: string) {
@@ -116,22 +250,36 @@ export function isCustomSound(soundId: string): boolean {
   return soundId.startsWith("custom:");
 }
 
-/** Plays an uploaded audio file, repeating it `repeats` times to lengthen it. */
-function playCustom(url: string, gain: number, repeats: number) {
+/** Plays an audio file, repeating it to lengthen it, and tracks it for the global stop button. */
+function playAudioUrl(url: string, gain: number, repeats: number) {
   let left = Math.max(1, Math.round(repeats));
   const audio = new Audio(url);
   audio.volume = Math.min(1, Math.max(0, gain));
+  activeAudio.add(audio);
+  notifyPlaybackChange();
+
+  const cleanup = () => {
+    if (activeAudio.delete(audio)) notifyPlaybackChange();
+  };
   audio.addEventListener("ended", () => {
+    // A stopped audio element must never start its next repeat.
+    if (!activeAudio.has(audio)) return;
     left -= 1;
-    if (left > 0) { audio.currentTime = 0; void audio.play().catch(() => {}); }
+    if (left > 0) {
+      audio.currentTime = 0;
+      void audio.play().catch(cleanup);
+    } else {
+      cleanup();
+    }
   });
-  void audio.play().catch(() => { /* blocked until user interaction */ });
+  audio.addEventListener("error", cleanup, { once: true });
+  void audio.play().catch(cleanup);
 }
 
 /**
  * Plays a sound from the library, or an uploaded sound when `id` starts with `custom:`.
  * `volume` is 0..1 and is scaled by the master volume.
- * `durationScale` stretches built-in sounds (and repeats uploaded ones) — 1 = original length.
+ * `durationScale` stretches built-in sounds (and repeats file sounds) — 1 = original length.
  */
 export function playSound(id: string, volume = 1, durationScale = 1) {
   if (isMuted()) return;
@@ -141,12 +289,16 @@ export function playSound(id: string, volume = 1, durationScale = 1) {
 
   if (isCustomSound(id)) {
     const url = customUrls.get(id);
-    if (url) playCustom(url, gain, scale);
+    if (url) playAudioUrl(url, gain, scale);
     return;
   }
 
   const def = getSound(id);
   if (!def) return;
+  if (def.recipe.kind === "file") {
+    playAudioUrl(def.recipe.url, gain, scale);
+    return;
+  }
   try {
     const ctx = getSharedAudioContext() ?? new AudioContext();
     ctx.resume?.().catch(() => {});
@@ -186,6 +338,14 @@ function tone(
   o.frequency.value = freq;
   o.connect(g);
   g.connect(ctx.destination);
+  activeOscillators.add(o);
+  notifyPlaybackChange();
+  o.onended = () => {
+    activeOscillators.delete(o);
+    o.disconnect();
+    g.disconnect();
+    notifyPlaybackChange();
+  };
   const t0 = ctx.currentTime + delay;
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.25 * gain), t0 + 0.02);

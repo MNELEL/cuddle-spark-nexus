@@ -8,6 +8,7 @@ import {
   SOUND_EVENTS, SOUND_LIBRARY, defaultSoundFor, isMuted, getMasterVolume,
 } from "@/lib/sounds";
 import { useAppSounds } from "@/hooks/use-app-sounds";
+import { StopSoundsButton } from "@/components/stop-sounds-button";
 
 export const Route = createFileRoute("/_authenticated/sound-test")({
   component: SoundTestPage,
@@ -62,6 +63,7 @@ function SoundTestPage() {
               <SlidersHorizontal className="ms-1 h-4 w-4" aria-hidden /> הגדרות סאונד
             </Link>
           </Button>
+          <StopSoundsButton />
         </CardContent>
       </Card>
 

@@ -1,16 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Play, Volume2, VolumeX } from "lucide-react";
-import {
-  SOUND_LIBRARY, SOUND_CATEGORY_LABELS, playSound, isMuted, setMuted, getMasterVolume, setMasterVolume,
-  type SoundCategory,
-} from "@/lib/sounds";
+import { Play } from "lucide-react";
+import { SOUND_LIBRARY, SOUND_CATEGORY_LABELS, playSound, type SoundCategory } from "@/lib/sounds";
+import { SoundGeneralControls } from "@/components/sound-general-controls";
 import { CustomSoundsManager } from "@/components/custom-sounds-manager";
 import { SoundEventMapping } from "@/components/sound-event-mapping";
 
@@ -31,14 +25,6 @@ export const Route = createFileRoute("/_authenticated/sound-board")({
 const CATEGORIES: SoundCategory[] = ["achievement", "transition", "music"];
 
 function SoundBoardPage() {
-  const [muted, setMutedState] = useState(false);
-  const [volume, setVolumeState] = useState(0.6);
-
-  useEffect(() => {
-    setMutedState(isMuted());
-    setVolumeState(getMasterVolume());
-  }, []);
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -55,34 +41,7 @@ function SoundBoardPage() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">שליטה כללית</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            {muted ? <VolumeX className="h-5 w-5 text-muted-foreground" aria-hidden /> : <Volume2 className="h-5 w-5 text-primary" aria-hidden />}
-            <Label htmlFor="mute-all" className="cursor-pointer">השתקת כל הצלילים</Label>
-            <Switch
-              id="mute-all"
-              checked={muted}
-              onCheckedChange={(v) => { setMuted(v); setMutedState(v); }}
-              aria-label="השתקת כל הצלילים במערכת"
-            />
-          </div>
-          <div className="flex min-w-56 items-center gap-3">
-            <Label htmlFor="master-volume" className="whitespace-nowrap text-sm">עוצמה כללית</Label>
-            <Slider
-              id="master-volume"
-              value={[Math.round(volume * 100)]}
-              min={0} max={100} step={5}
-              onValueChange={([v]) => { const n = (v ?? 60) / 100; setMasterVolume(n); setVolumeState(n); }}
-              aria-label="עוצמת שמע כללית"
-            />
-            <span className="w-10 text-end text-sm tabular-nums">{Math.round(volume * 100)}%</span>
-          </div>
-        </CardContent>
-      </Card>
+      <SoundGeneralControls />
 
       <Tabs defaultValue="library" dir="rtl">
         <TabsList className="h-auto flex-wrap">
