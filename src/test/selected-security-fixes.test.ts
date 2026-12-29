@@ -102,9 +102,13 @@ describe("library upload is checked on the server", () => {
 });
 
 describe("cross-institution admin actions need a system-wide admin", () => {
-  it("class listing, class moves and the audit log check for an unscoped admin role", () => {
+  it("creating and deleting an institution, class listing, class moves and the audit log check for an unscoped admin role", () => {
     const source = readFileSync("src/lib/institutions.functions.ts", "utf8");
-    for (const action of ["listInstitutionClasses", "attachTeacherClassesToInstitution", "listRoleAuditLog"]) {
+    expect(source).not.toContain("verifyAdmin(");
+    const create = source.split("export const createInstitution =")[1]!.split("export const ")[0]!;
+    expect(create.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeGreaterThan(0);
+    expect(create.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeLessThan(create.indexOf(".insert("));
+    for (const action of ["deleteInstitution", "listInstitutionClasses", "attachTeacherClassesToInstitution", "listRoleAuditLog"]) {
       const body = source.split(`export const ${action} =`)[1]!.split("export const ")[0]!;
       expect(body.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeGreaterThan(0);
       expect(body.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeLessThan(body.indexOf("supabaseAdmin"));

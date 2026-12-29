@@ -107,6 +107,7 @@ function UserManagementPage() {
     queryFn: () => checkAccess(),
   });
   const isAdminUser = access?.isAdmin === true;
+  const isGlobalAdmin = access?.isGlobalAdmin === true;
   const canManage = access?.canManage === true;
 
   const { data: users, isLoading: usersLoading } = useQuery({
@@ -366,7 +367,7 @@ function UserManagementPage() {
           <CardTitle className="flex items-center gap-2 text-lg">
             <Building2 className="h-5 w-5 text-primary" /> מוסדות
           </CardTitle>
-          <CardDescription>רשימת המוסדות במערכת ויצירת מוסד חדש.</CardDescription>
+          <CardDescription>רשימת המוסדות במערכת. יצירה ומחיקה של מוסד — למנהל מערכת בלבד.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="relative">
@@ -394,6 +395,7 @@ function UserManagementPage() {
                 {pagedInstitutions.map((inst) => (
                   <Badge key={inst.id} variant="secondary" className="gap-1.5 ps-1.5">
                     {inst.name}
+                    {isGlobalAdmin && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <button
@@ -421,6 +423,7 @@ function UserManagementPage() {
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
+                    )}
                   </Badge>
                 ))}
               </div>
@@ -453,6 +456,7 @@ function UserManagementPage() {
               )}
             </>
           )}
+          {isGlobalAdmin && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <Label htmlFor="new-institution">שם מוסד חדש</Label>
@@ -472,6 +476,7 @@ function UserManagementPage() {
               <Plus className="me-2 h-4 w-4" /> צור מוסד
             </Button>
           </div>
+          )}
         </CardContent>
       </Card>
 

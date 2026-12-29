@@ -223,13 +223,15 @@ export const canManageUsers = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data, error } = await supabase
       .from("user_roles")
-      .select("role")
+      .select("role, institution_id")
       .eq("user_id", userId)
       .in("role", ["admin", "principal"]);
     if (error) throw new Error(error.message);
     const roles = (data ?? []).map((r) => r.role);
     return {
       isAdmin: roles.includes("admin"),
+      // System-wide admin (not tied to one institution): may create and delete institutions.
+      isGlobalAdmin: (data ?? []).some((r) => r.role === "admin" && r.institution_id === null),
       isPrincipal: roles.includes("principal"),
       canManage: roles.length > 0,
     };

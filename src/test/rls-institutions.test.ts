@@ -126,6 +126,18 @@ describe.skipIf(!hasTestEnv)("RLS: institutions & user_roles", () => {
     expect((read.data ?? []).every((r) => r.user_id === teacher.id)).toBe(true);
   });
 
+  it("institution-scoped admins, principals and teachers cannot create or delete an institution", async () => {
+    for (const u of [instAdmin, principal, teacher, outsider]) {
+      const ins = await u.client.from("institutions").insert({ name: `לא מורשה ${crypto.randomUUID()}` }).select("id");
+      expect(ins.error, u.email).not.toBeNull();
+
+      const del = await u.client.from("institutions").delete().eq("id", institutionId).select("id");
+      expect(del.data ?? [], u.email).toHaveLength(0);
+    }
+    const check = await adminClient().from("institutions").select("id").eq("id", institutionId);
+    expect(check.data).toHaveLength(1);
+  });
+
   it("anon sees no institutions and cannot create one", async () => {
     const anon = anonClient();
     const read = await anon.from("institutions").select("id").eq("id", institutionId);

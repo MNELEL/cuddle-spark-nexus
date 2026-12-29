@@ -50,6 +50,13 @@
       "when": 1798533008140,
       "tag": "0006_lock_app_security_pin_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798533680323,
+      "tag": "0007_institutions_global_admin_only",
+      "breakpoints": true
     }
   ]
 }

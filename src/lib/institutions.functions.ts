@@ -5,17 +5,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { AUDIT_SOURCE_INSTITUTIONS, AUDIT_SOURCE_ROLES, AUDIT_SOURCE_STUDENT_PROFILES } from "@/lib/audit-sources";
 
-async function verifyAdmin(supabase: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("אין הרשאות מנהל");
-}
-
 /**
  * System-wide admin only: an admin role that is not tied to one institution.
  * An institution-scoped admin must not reach cross-institution data here.
@@ -54,7 +43,7 @@ export const createInstitution = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => createInstitutionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await verifyAdmin(supabase, userId);
+    await verifyGlobalAdmin(supabase, userId);
 
     const { data: created, error } = await supabase
       .from("institutions")
@@ -217,7 +206,7 @@ export const deleteInstitution = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => deleteInstitutionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await verifyAdmin(supabase, userId);
+    await verifyGlobalAdmin(supabase, userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
