@@ -57,6 +57,13 @@
       "when": 1798533680323,
       "tag": "0007_institutions_global_admin_only",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798533982652,
+      "tag": "0008_harden_selected_write_paths",
+      "breakpoints": true
     }
   ]
 }
