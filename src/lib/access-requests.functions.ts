@@ -88,7 +88,10 @@ export const listAccessRequests = createServerFn({ method: "GET" })
     if (rolesError) throw new Error(rolesError.message);
     if ((roles ?? []).length === 0) throw new Error("אין הרשאה לצפות בבקשות הרשאה");
 
-    const { data, error } = await supabase
+    // Direct reads of the queue are admin-only; the role was verified above, and
+    // only these columns (never review notes or reviewer ids) are returned.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("access_requests")
       .select("id, user_id, email, requested_role, institution_name, message, status, created_at")
       .order("created_at", { ascending: false })
@@ -133,7 +136,7 @@ export const resolveAccessRequest = createServerFn({ method: "POST" })
     if (roleError) throw new Error(roleError.message);
     if (!adminRole) throw new Error("אין הרשאות מנהל");
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("access_requests")
       .update({
         status: data.status,
@@ -142,8 +145,11 @@ export const resolveAccessRequest = createServerFn({ method: "POST" })
         review_note: data.review_note ?? null,
         seen_by_requester_at: null,
       })
-      .eq("id", data.request_id);
+      .eq("id", data.request_id)
+      .eq("status", "pending")
+      .select("id");
     if (error) throw new Error(error.message);
+    if ((updated ?? []).length === 0) throw new Error("הבקשה כבר טופלה");
 
     const { logInfo } = await import("@/lib/logger.server");
     await logInfo(`בקשת הרשאה ${data.status === "approved" ? "אושרה" : "נדחתה"}`, {

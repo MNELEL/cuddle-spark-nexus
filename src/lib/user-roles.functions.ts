@@ -56,12 +56,16 @@ export type SystemAdmin = {
 /**
  * Who currently holds the `admin` role, and when it was granted.
  * Readable by any signed-in user: everyone needs to know whom to ask for
- * approval. Only name/email/date are exposed.
+ * approval. Non-admins get names and dates only; emails and user ids are for admins.
  */
 export const listSystemAdmins = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SystemAdmin[]> => {
-    const { userId } = context;
+    const { supabase, userId } = context;
+    // Contact details are for admins only; everyone else sees names.
+    const { data: myAdminRows } = await supabase
+      .from("user_roles").select("id").eq("user_id", userId).eq("role", "admin").limit(1);
+    const callerIsAdmin = (myAdminRows ?? []).length > 0;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: roles, error } = await supabaseAdmin
@@ -80,15 +84,13 @@ export const listSystemAdmins = createServerFn({ method: "GET" })
 
     const byId = new Map((users.users ?? []).map((u) => [u.id, u]));
 
-    return roles.map((r) => {
+    return roles.map((r, index) => {
       const u = byId.get(r.user_id);
+      const metaName = u?.user_metadata?.["display_name"] as string | undefined;
       return {
-        id: r.user_id,
-        email: u?.email ?? null,
-        displayName:
-          (u?.user_metadata?.["display_name"] as string | undefined) ??
-          u?.email?.split("@")[0] ??
-          "משתמש",
+        id: callerIsAdmin ? r.user_id : `admin-${index}`,
+        email: callerIsAdmin ? (u?.email ?? null) : null,
+        displayName: metaName ?? (callerIsAdmin ? u?.email?.split("@")[0] : undefined) ?? "מנהל מערכת",
         assignedAt: r.created_at,
         isMe: r.user_id === userId,
       };

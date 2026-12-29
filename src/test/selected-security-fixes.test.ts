@@ -126,3 +126,47 @@ describe("dashboard PIN cannot be cleared without knowing it", () => {
     expect(set.indexOf("pinMatches(existing, data.current_pin)")).toBeLessThan(set.indexOf("writePinRow"));
   });
 });
+
+describe("saved imports cannot be saved a second time", () => {
+  it("each save action claims the import before it writes anything", () => {
+    const source = readFileSync("src/lib/ingest.functions.ts", "utf8");
+    const claim = source.split("async function claimIngestJob")[1]!.split("export const ")[0]!;
+    expect(claim).toContain('if (previous === "committed") throw new Error');
+    expect(claim).toContain('.eq("status", previous)');
+    for (const action of ["commitResource", "commitLessonAudio", "commitAuto"]) {
+      const body = source.split(`export const ${action} =`)[1]!.split("export const ")[0]!;
+      const handler = body.split(".handler(")[1]!;
+      const claimAt = handler.indexOf("await claimIngestJob(context.supabase, data.jobId, context.userId)");
+      expect(claimAt, action).toBeGreaterThan(0);
+      expect(claimAt, action).toBeLessThan(handler.indexOf(".insert("));
+      expect(handler, action).toContain("await reopenJob();");
+    }
+  });
+});
+
+describe("institution staff see only their own institution's information", () => {
+  it("request totals on the overview are counted only for a system-wide admin", () => {
+    const source = readFileSync("src/lib/institution-dashboard.functions.ts", "utf8");
+    expect(source.indexOf("if (canSeeSystemRequests) {")).toBeGreaterThan(0);
+    expect(source.indexOf("if (canSeeSystemRequests) {")).toBeLessThan(source.indexOf('.from("access_requests")'));
+    expect(source.indexOf("if (canSeeSystemRequests) {")).toBeLessThan(source.indexOf('.from("trial_extension_requests")'));
+  });
+  it("the daily log change history is read only by the class owner", () => {
+    const body = readFileSync("src/lib/daily-log.functions.ts", "utf8")
+      .split("export const listDailyLogHistory =")[1]!.split("export const ")[0]!;
+    expect(body.indexOf('.eq("owner_id", context.userId)')).toBeGreaterThan(0);
+    expect(body.indexOf('.eq("owner_id", context.userId)')).toBeLessThan(body.indexOf("supabaseAdmin"));
+  });
+  it("only a teacher can be renamed from the staff screen", () => {
+    const body = readFileSync("src/lib/institution-staff.functions.ts", "utf8")
+      .split("export const renameInstitutionTeacher =")[1]!.split("export const ")[0]!;
+    expect(body.indexOf('roleNames.includes("admin") || roleNames.includes("principal")')).toBeGreaterThan(0);
+    expect(body.indexOf('roleNames.includes("admin")')).toBeLessThan(body.indexOf("supabaseAdmin"));
+  });
+  it("a resolved access request cannot be decided again", () => {
+    const body = readFileSync("src/lib/access-requests.functions.ts", "utf8")
+      .split("export const resolveAccessRequest =")[1]!.split("export const ")[0]!;
+    expect(body).toContain('.eq("status", "pending")');
+    expect(body).toContain('throw new Error("הבקשה כבר טופלה")');
+  });
+});

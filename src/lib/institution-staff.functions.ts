@@ -169,15 +169,18 @@ export const renameInstitutionTeacher = createServerFn({ method: "POST" })
     const scope = await requireAdminScope(supabase, userId);
 
     // Verify the target belongs to the caller's institution before any privileged write.
-    const { data: role, error: rErr } = await supabase
+    const { data: targetRoles, error: rErr } = await supabase
       .from("user_roles")
-      .select("id")
+      .select("role")
       .eq("user_id", data.teacherId)
-      .eq("institution_id", scope.institutionId)
-      .limit(1)
-      .maybeSingle();
+      .eq("institution_id", scope.institutionId);
     if (rErr) { console.error("[DB Error]", rErr); throw new Error("הפעולה נכשלה. נסה שוב."); }
-    if (!role) throw new Error("המלמד אינו משויך למוסד שלך");
+    const roleNames = (targetRoles ?? []).map((r) => r.role);
+    if (roleNames.length === 0) throw new Error("המלמד אינו משויך למוסד שלך");
+    // Only teachers are renamed here: never another admin or principal.
+    if (!roleNames.includes("teacher") || roleNames.includes("admin") || roleNames.includes("principal")) {
+      throw new Error("אפשר לשנות כאן רק שם של מלמד");
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin

@@ -94,11 +94,19 @@ export const deleteLessonTranscript = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Recording formats the lesson uploader accepts; the storage bucket also limits type and size. */
+const LESSON_AUDIO_EXTENSIONS = ["mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "webm", "weba", "mp4", "amr", "3gp", "wma"];
+function isLessonAudioFilename(name: string): boolean {
+  const ext = name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "";
+  return LESSON_AUDIO_EXTENSIONS.includes(ext);
+}
+
 /** Generates a signed upload URL so the client can upload audio directly. */
 export const getLessonUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
-    filename: z.string().min(1).max(120).regex(/^[a-zA-Z0-9._-]+$/),
+    filename: z.string().min(1).max(120).regex(/^[a-zA-Z0-9._-]+$/)
+      .refine(isLessonAudioFilename, "אפשר להעלות רק קובצי שמע"),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const path = `${context.userId}/${Date.now()}-${data.filename}`;

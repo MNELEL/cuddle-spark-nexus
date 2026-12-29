@@ -361,7 +361,14 @@ export const executeAssistantAction = createServerFn({ method: "POST" })
         class_id: data.classId,
         intent: "add_incident",
         original_text: null,
-        payload: { ...params, severity: severityParsed.data, description },
+        // Only the known incident fields are stored; anything else the caller sent is dropped.
+        payload: {
+          student_id: sid,
+          severity: severityParsed.data,
+          description,
+          category: String(params.category ?? "").slice(0, 80),
+          date: safeDate(params.date),
+        },
         status: "pending",
         summary: data.action.summary,
         student_name: studentRow?.name ?? null,

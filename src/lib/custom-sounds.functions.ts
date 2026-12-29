@@ -5,6 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const CUSTOM_SOUND_BUCKET = "custom-sounds";
 /** Prefix that marks a sound id as an uploaded file rather than a built-in recipe. */
 export const CUSTOM_SOUND_PREFIX = "custom:";
+/** Playback links stay valid for 10 minutes; the player asks for fresh ones before that. */
+const SOUND_URL_TTL_SECONDS = 10 * 60;
 
 export type CustomSound = {
   id: string;
@@ -38,7 +40,7 @@ export const listCustomSoundsWithUrls = createServerFn({ method: "GET" })
     if (rows.length === 0) return [];
     const { data: signed } = await context.supabase.storage
       .from(CUSTOM_SOUND_BUCKET)
-      .createSignedUrls(rows.map((r) => r.storage_path), 60 * 60);
+      .createSignedUrls(rows.map((r) => r.storage_path), SOUND_URL_TTL_SECONDS);
     return rows.map((r, i) => ({ ...r, url: signed?.[i]?.signedUrl ?? null }));
   });
 
@@ -97,7 +99,7 @@ export const getCustomSoundUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: signed, error } = await context.supabase.storage
       .from(CUSTOM_SOUND_BUCKET)
-      .createSignedUrl(data.storage_path, 60 * 60);
+      .createSignedUrl(data.storage_path, SOUND_URL_TTL_SECONDS);
     if (error || !signed) { console.error("[Storage Error]", error); throw new Error("יצירת קישור לצליל נכשלה"); }
     return { url: signed.signedUrl };
   });

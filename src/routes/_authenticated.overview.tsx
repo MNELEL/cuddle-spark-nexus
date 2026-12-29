@@ -72,8 +72,12 @@ function OverviewPage() {
   ];
 
   const tasks = [
-    { label: "בקשות הרשאה ממתינות", value: d.pendingAccessRequests, to: "/user-management" as const, cta: "לניהול המשתמשים" },
-    { label: "בקשות הארכת ניסיון ממתינות", value: d.pendingTrialRequests, to: "/user-management" as const, cta: "לניהול המשתמשים" },
+    ...(d.canSeeSystemRequests
+      ? [
+          { label: "בקשות הרשאה ממתינות", value: d.pendingAccessRequests, to: "/user-management" as const, cta: "לניהול המשתמשים" },
+          { label: "בקשות הארכת ניסיון ממתינות", value: d.pendingTrialRequests, to: "/user-management" as const, cta: "לניהול המשתמשים" },
+        ]
+      : []),
     { label: "עלונים שטרם פורסמו", value: d.draftBulletins, to: "/institution" as const, cta: "לכיתות המוסד" },
   ];
 

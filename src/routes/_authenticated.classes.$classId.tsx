@@ -245,7 +245,7 @@ function YearChain({ classId }: { classId: string }) {
   );
 }
 
-type ClassSearch = { q?: string; field?: string; tab?: string; sort?: string; page?: number };
+type ClassSearch = { field?: string; tab?: string; sort?: string; page?: number };
 const CLASS_TABS = ["students", "seating", "day", "more"] as const;
 type ClassTab = (typeof CLASS_TABS)[number];
 // כתובות ישנות ממשיכות לעבוד ומופנות למקום החדש של אותו תוכן
@@ -273,7 +273,6 @@ export const Route = createFileRoute("/_authenticated/classes/$classId")({
   // המסננים והטאב נשמרים בכתובת עצמה, כדי שאפשר יהיה לשמור מצב, לשתף קישור
   // ולחזור אחורה בלי לאבד את החיפוש.
   validateSearch: (s: Record<string, unknown>): ClassSearch => ({
-    q: typeof s.q === "string" ? s.q : undefined,
     field: typeof s.field === "string" ? s.field : undefined,
     tab: typeof s.tab === "string" ? s.tab : undefined,
     sort: typeof s.sort === "string" ? s.sort : undefined,
@@ -353,13 +352,16 @@ function ClassDetail() {
   const { date: anchorDate } = useHebrewAnchor();
   const setTab = (t: string) =>
     void navigate({ search: (prev: ClassSearch) => ({ ...prev, tab: t }), replace: true });
-  const query = search.q ?? "";
+  // טקסט החיפוש (שמות תלמידים) נשמר במסך בלבד ולא בכתובת הדף
+  const [query, setQueryText] = useState("");
   const searchField: SearchField = (search.field && search.field in SEARCH_FIELDS)
     ? (search.field as SearchField)
     : "full_name";
-  const setQuery = (q: string) =>
+  const setQuery = (q: string) => {
     // כל שינוי בסינון מאפס את הדף כדי שהמצב בכתובת יישאר מדויק
-    void navigate({ search: (prev: ClassSearch) => ({ ...prev, q: q || undefined, page: undefined }), replace: true });
+    setQueryText(q);
+    void navigate({ search: (prev: ClassSearch) => ({ ...prev, page: undefined }), replace: true });
+  };
   const setSearchField = (f: SearchField) =>
     void navigate({ search: (prev: ClassSearch) => ({ ...prev, field: f === "full_name" ? undefined : f, page: undefined }), replace: true });
   const sortKey: SortKey = (search.sort && search.sort in SORT_OPTIONS)

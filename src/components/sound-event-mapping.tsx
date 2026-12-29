@@ -29,6 +29,8 @@ export function SoundEventMapping() {
   const { data: customSounds = [] } = useQuery({
     queryKey: ["custom-sounds-urls"],
     queryFn: () => fetchCustom(),
+    staleTime: 5 * 60_000,
+    refetchInterval: 8 * 60_000,
   });
   for (const s of customSounds) {
     if (s.url) registerCustomSoundUrl(`custom:${s.id}`, s.url);

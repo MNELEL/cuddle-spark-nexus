@@ -27,7 +27,9 @@ export function useAppSounds() {
     queryKey: ["custom-sounds-urls"],
     queryFn: () => fetchCustom(),
     enabled: hasCustom,
-    staleTime: 30 * 60_000,
+    // Playback links expire after 10 minutes: refresh them before that.
+    staleTime: 5 * 60_000,
+    refetchInterval: 8 * 60_000,
     retry: false,
   });
   for (const s of customSounds) {

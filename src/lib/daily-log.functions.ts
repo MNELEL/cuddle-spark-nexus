@@ -142,7 +142,18 @@ export const listDailyLogHistory = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<DailyLogHistoryEntry[]> => {
-    await assertOwnClass(context.supabase, data.classId);
+    // The change history holds the teacher's private notes: only the class owner reads it.
+    const { data: owned, error: ownErr } = await context.supabase
+      .from("classes")
+      .select("id")
+      .eq("id", data.classId)
+      .eq("owner_id", context.userId)
+      .maybeSingle();
+    if (ownErr) {
+      console.error("[DB Error]", ownErr);
+      throw new Error("טעינת היסטוריית התיעוד נכשלה");
+    }
+    if (!owned) throw new Error("הכיתה לא נמצאה");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("app_logs")

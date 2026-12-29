@@ -976,6 +976,35 @@ export const commitRoster = createServerFn({ method: "POST" })
     return { ok: true, inserted, updated };
   });
 
+/**
+ * Marks an import as saved before anything is written, so the same import can
+ * never be saved twice. Returns a function that reopens it if the save fails.
+ */
+async function claimIngestJob(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: { from: (t: string) => any },
+  jobId: string,
+  userId: string,
+): Promise<() => Promise<void>> {
+  const { data: row } = await supabase
+    .from("ingest_jobs").select("status").eq("id", jobId).eq("owner_id", userId).maybeSingle();
+  const previous = (row as { status: string } | null)?.status;
+  if (!previous) throw new Error("הקובץ לא נמצא.");
+  if (previous === "committed") throw new Error("הייבוא הזה כבר נשמר.");
+  const { data: claimed } = await supabase
+    .from("ingest_jobs")
+    .update({ status: "committed", committed_at: new Date().toISOString() })
+    .eq("id", jobId).eq("owner_id", userId).eq("status", previous)
+    .select("id");
+  if (!Array.isArray(claimed) || claimed.length === 0) throw new Error("הייבוא הזה כבר נשמר.");
+  return async () => {
+    await supabase
+      .from("ingest_jobs")
+      .update({ status: previous, committed_at: null })
+      .eq("id", jobId).eq("owner_id", userId);
+  };
+}
+
 export const commitResource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
@@ -994,6 +1023,8 @@ export const commitResource = createServerFn({ method: "POST" })
     questions: z.array(z.object({ q: z.string().min(1).max(500), a: z.string().max(2000).optional() })).max(50).default([]),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const reopenJob = await claimIngestJob(context.supabase, data.jobId, context.userId);
+    try {
     // Keep the original file: copy it out of staging into the library bucket.
     const { data: jobRow } = await context.supabase
       .from("ingest_jobs").select("source_path, mime_type, file_name, extracted").eq("id", data.jobId).maybeSingle();
@@ -1104,6 +1135,10 @@ export const commitResource = createServerFn({ method: "POST" })
       .update({ status: "committed", committed_at: new Date().toISOString() } as never)
       .eq("id", data.jobId);
     return { ok: true, id: newId, file_saved: Boolean(filePath) };
+    } catch (e) {
+      await reopenJob();
+      throw e;
+    }
   });
 
 export const commitLessonAudio = createServerFn({ method: "POST" })
@@ -1125,6 +1160,8 @@ export const commitLessonAudio = createServerFn({ method: "POST" })
     save_as_resource: z.boolean().default(true),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const reopenJob = await claimIngestJob(context.supabase, data.jobId, context.userId);
+    try {
     const { data: cls } = await context.supabase
       .from("classes").select("id").eq("id", data.class_id).eq("owner_id", context.userId).maybeSingle();
     if (!cls) throw new Error("הכיתה לא נמצאה");
@@ -1204,6 +1241,10 @@ export const commitLessonAudio = createServerFn({ method: "POST" })
       .update({ status: "committed", committed_at: new Date().toISOString() } as never)
       .eq("id", data.jobId);
     return { ok: true, id: (ins as { id: string }).id, question_bank_id: questionBankId };
+    } catch (e) {
+      await reopenJob();
+      throw e;
+    }
   });
 
 /* ------------------------ auto (smart classify) ------------------------ */
@@ -1389,6 +1430,8 @@ export const commitAuto = createServerFn({ method: "POST" })
     items: z.array(AutoItemSchema).min(1).max(200),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const reopenJob = await claimIngestJob(context.supabase, data.jobId, context.userId);
+    try {
     const today = new Date().toISOString().slice(0, 10);
     const results = { grades: 0, behavior: 0, journal: 0, parent_letter: 0, resource: 0, other: 0, skipped: 0 };
 
@@ -1510,4 +1553,8 @@ export const commitAuto = createServerFn({ method: "POST" })
       .eq("id", data.jobId);
 
     return { ok: true, results };
+    } catch (e) {
+      await reopenJob();
+      throw e;
+    }
   });

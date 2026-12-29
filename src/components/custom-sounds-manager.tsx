@@ -33,6 +33,8 @@ export function CustomSoundsManager() {
   const { data: sounds = [], isLoading } = useQuery({
     queryKey: ["custom-sounds-urls"],
     queryFn: () => fetchSounds(),
+    staleTime: 5 * 60_000,
+    refetchInterval: 8 * 60_000,
   });
 
   const del = useMutation({

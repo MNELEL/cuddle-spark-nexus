@@ -14,7 +14,7 @@ import {
 /**
  * Access to the user-management screen is decided server-side by the caller's
  * rows in `user_roles`, and the review queue itself is protected by RLS:
- * plain users only see their own request, admins/principals see the queue,
+ * plain users only see their own request, only admins read the queue directly,
  * and only admins may resolve requests.
  */
 describe.skipIf(!hasTestEnv)("RLS: access_requests & user-management gating", () => {
@@ -74,12 +74,14 @@ describe.skipIf(!hasTestEnv)("RLS: access_requests & user-management gating", ()
     expect(others.data ?? []).toHaveLength(0);
   });
 
-  it("admins and principals can read the review queue", async () => {
-    for (const u of [sysAdmin, principal]) {
-      const read = await u.client.from("access_requests").select("id").eq("id", teacherRequestId);
-      expect(read.error, `manager ${u.email}`).toBeNull();
-      expect(read.data, `manager ${u.email}`).toHaveLength(1);
-    }
+  it("only admins read the review queue directly; principals get it through the app without review notes", async () => {
+    const byAdmin = await sysAdmin.client.from("access_requests").select("id").eq("id", teacherRequestId);
+    expect(byAdmin.error).toBeNull();
+    expect(byAdmin.data).toHaveLength(1);
+
+    const byPrincipal = await principal.client
+      .from("access_requests").select("id, review_note, reviewed_by").eq("id", teacherRequestId);
+    expect(byPrincipal.data ?? []).toHaveLength(0);
   });
 
   it("only a system admin can resolve a request", async () => {

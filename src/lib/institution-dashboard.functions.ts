@@ -174,6 +174,8 @@ export type InstitutionDashboard = {
   archivedClasses: number;
   teachers: number;
   students: number;
+  /** True only for a system-wide admin: the request totals below are system-wide. */
+  canSeeSystemRequests: boolean;
   pendingAccessRequests: number;
   pendingTrialRequests: number;
   draftBulletins: number;
@@ -233,10 +235,20 @@ export const getInstitutionDashboard = createServerFn({ method: "GET" })
       }
     }
 
-    const [{ count: accessCount }, { count: trialCount }] = await Promise.all([
-      supabaseAdmin.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabaseAdmin.from("trial_extension_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    ]);
+    // Request queues are system-wide: only a system-wide admin sees their totals.
+    const { data: globalAdminRows } = await supabase
+      .from("user_roles").select("id").eq("user_id", userId).eq("role", "admin").is("institution_id", null).limit(1);
+    const canSeeSystemRequests = (globalAdminRows ?? []).length > 0;
+    let accessCount: number | null = 0;
+    let trialCount: number | null = 0;
+    if (canSeeSystemRequests) {
+      const [access, trial] = await Promise.all([
+        supabaseAdmin.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        supabaseAdmin.from("trial_extension_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      ]);
+      accessCount = access.count;
+      trialCount = trial.count;
+    }
 
     const progress = rows
       .filter((c) => c.status !== "archived")
@@ -256,6 +268,7 @@ export const getInstitutionDashboard = createServerFn({ method: "GET" })
       archivedClasses: rows.filter((c) => c.status === "archived").length,
       teachers: new Set((roles ?? []).filter((r) => r.role === "teacher").map((r) => r.user_id)).size,
       students,
+      canSeeSystemRequests,
       pendingAccessRequests: accessCount ?? 0,
       pendingTrialRequests: trialCount ?? 0,
       draftBulletins,
