@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Palette, ShieldCheck, BellRing, FileText, Sliders } from "lucide-react";
+import { Palette, ShieldCheck, BellRing, FileText, Sliders, Volume2 } from "lucide-react";
 
-export type SettingsTabId = "general" | "security" | "reminders" | "docs";
+export type SettingsTabId = "general" | "security" | "reminders" | "sounds" | "docs";
 
 /** Internal navigation for the settings area. Active state comes from the URL. */
 const TABS: {
@@ -15,6 +15,7 @@ const TABS: {
   { id: "general", label: "כללי", icon: Sliders, to: "/settings", tab: "general" },
   { id: "security", label: "אבטחה", icon: ShieldCheck, to: "/settings", tab: "security" },
   { id: "reminders", label: "תזכורות", icon: BellRing, to: "/settings", tab: "reminders" },
+  { id: "sounds", label: "צלילים", icon: Volume2, to: "/settings", tab: "sounds" },
   { id: "docs", label: "מסמכים", icon: FileText, to: "/settings", tab: "docs" },
   { id: "brand", label: "מותג", icon: Palette, to: "/settings/brand" },
   { id: "theme", label: "ערכת נושא", icon: Palette, to: "/settings/theme" },

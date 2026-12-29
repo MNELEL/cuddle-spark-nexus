@@ -28,8 +28,8 @@ describe("settings navigation", () => {
       .toContain('createFileRoute("/_authenticated/settings/brand")');
   });
 
-  it("settings tabs cover security, reminders, docs and brand with active state", () => {
-    for (const label of ["אבטחה", "תזכורות", "מסמכים", "מותג"]) {
+  it("settings tabs cover security, reminders, sounds, docs and brand with active state", () => {
+    for (const label of ["אבטחה", "תזכורות", "צלילים", "מסמכים", "מותג"]) {
       expect(tabs, `missing tab ${label}`).toContain(`label: "${label}"`);
     }
     expect(tabs).toContain('aria-current={isActive ? "page" : undefined}');
@@ -89,9 +89,11 @@ describe("settings area contract", () => {
     expect(settings).toContain('tab === "general"');
     expect(settings).toContain('tab === "security"');
     expect(settings).toContain('tab === "reminders"');
+    expect(settings).toContain('tab === "sounds"');
     expect(settings).toContain('tab === "docs"');
     expect(settings).toContain("<SecuritySettings");
     expect(settings).toContain("<ReminderPreferencesCard");
+    expect(settings).toContain("<SoundSettingsPanel");
     expect(settings).toContain("<SubscriptionStatusCard");
   });
 
@@ -99,7 +101,7 @@ describe("settings area contract", () => {
     expect(tabs).toContain('to: "/settings/brand"');
     expect(tabs).toContain('to: "/settings/theme"');
     // The tab ids used in ?tab= never include brand/theme.
-    expect(settings).toContain('TAB_IDS: SettingsTabId[] = ["general", "security", "reminders", "docs"]');
+    expect(settings).toContain('TAB_IDS: SettingsTabId[] = ["general", "security", "reminders", "sounds", "docs"]');
   });
 
   it("unknown /settings/* sub-paths get a branded Hebrew not-found screen", () => {

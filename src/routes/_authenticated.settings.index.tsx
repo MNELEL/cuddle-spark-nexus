@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { SubscriptionStatusCard } from "@/components/subscription-status-card";
 import { ReminderPreferencesCard } from "@/components/reminder-preferences-card";
+import { SoundSettingsPanel } from "@/components/sound-settings-panel";
 import { SecuritySettings } from "@/components/security-settings";
 import { ThemePickerCard } from "@/components/theme-picker-card";
 import { DateDisplayCard } from "@/components/date-display-card";
@@ -21,7 +22,7 @@ import { TOOLS } from "@/lib/tool-registry";
 import { useBrand } from "@/hooks/use-brand";
 import { isAdmin } from "@/lib/user-roles.functions";
 
-const TAB_IDS: SettingsTabId[] = ["general", "security", "reminders", "docs"];
+const TAB_IDS: SettingsTabId[] = ["general", "security", "reminders", "sounds", "docs"];
 
 function SettingsPageBreadcrumb({ tab }: { tab: SettingsTabId }) {
   return (
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/settings/")({
   head: () => ({
     meta: [
       { title: "הגדרות · הכיתה שלי" },
-      { name: "description", content: "מרכז ההגדרות: מיתוג המוסד, קוד אבטחה, העדפות תזכורות ומצב תקופת הניסיון." },
+      { name: "description", content: "מרכז ההגדרות: מיתוג המוסד, קוד אבטחה, תזכורות, צלילים ומצב תקופת הניסיון." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -73,7 +74,7 @@ function SettingsPage() {
           <Settings className="h-7 w-7 text-primary" /> הגדרות
         </h1>
         <p className="text-sm text-muted-foreground">
-          כל ההגדרות האישיות והמוסדיות במקום אחד — מיתוג, אבטחה, תזכורות ומצב המנוי.
+          כל ההגדרות האישיות והמוסדיות במקום אחד — מיתוג, אבטחה, תזכורות, צלילים ומצב המנוי.
         </p>
       </div>
 
@@ -126,6 +127,8 @@ function SettingsPage() {
       {tab === "reminders" && <ReminderPreferencesCard />}
 
       {tab === "security" && <SecuritySettings />}
+
+      {tab === "sounds" && <SoundSettingsPanel />}
 
       {tab === "docs" && (
         <Card>
