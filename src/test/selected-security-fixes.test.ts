@@ -4,6 +4,7 @@ import { readDriveBytes } from "@/lib/drive.server";
 import { requireActiveAITrial } from "@/lib/ai-entitlement.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { checkStoredResourceFile } from "@/lib/upload-accept";
 
 function client(endsAt: string | null, error: unknown = null) {
   const query = {
@@ -79,5 +80,45 @@ describe("server-owned prompts and private reminder logs", () => {
     expect(source).not.toContain("email: digest.email");
     expect(source).toContain('failure: "email_provider_error"');
     expect(source).toContain('failure: "email_send_failed"');
+  });
+});
+describe("library upload is checked on the server", () => {
+  it("accepts supported files and stores them under a type derived from the name", () => {
+    expect(checkStoredResourceFile({ name: "דף עבודה.PDF", size: 1024 })).toEqual({ ok: true, contentType: "application/pdf" });
+    expect(checkStoredResourceFile({ name: "a.docx", size: 20 * 1024 * 1024 }).ok).toBe(true);
+  });
+  it("rejects unsupported, oversized and empty files", () => {
+    for (const name of ["page.html", "logo.svg", "run.exe", "noextension", "a.pdf.js"]) {
+      expect(checkStoredResourceFile({ name, size: 10 }).ok).toBe(false);
+    }
+    expect(checkStoredResourceFile({ name: "a.pdf", size: 20 * 1024 * 1024 + 1 }).ok).toBe(false);
+    expect(checkStoredResourceFile({ name: "a.pdf", size: 0 }).ok).toBe(false);
+  });
+  it("runs the check before the file is copied into the library", () => {
+    const body = readFileSync("src/lib/ingest.functions.ts", "utf8").split("export const commitResource =")[1]!.split("export const ")[0]!;
+    expect(body.indexOf("checkStoredResourceFile({ name: job.file_name, size: dl.data.size })")).toBeGreaterThan(0);
+    expect(body.indexOf("checkStoredResourceFile({ name: job.file_name, size: dl.data.size })")).toBeLessThan(body.indexOf('.from("teaching-resources")'));
+  });
+});
+
+describe("cross-institution admin actions need a system-wide admin", () => {
+  it("class listing, class moves and the audit log check for an unscoped admin role", () => {
+    const source = readFileSync("src/lib/institutions.functions.ts", "utf8");
+    for (const action of ["listInstitutionClasses", "attachTeacherClassesToInstitution", "listRoleAuditLog"]) {
+      const body = source.split(`export const ${action} =`)[1]!.split("export const ")[0]!;
+      expect(body.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeGreaterThan(0);
+      expect(body.indexOf("await verifyGlobalAdmin(supabase, userId)")).toBeLessThan(body.indexOf("supabaseAdmin"));
+    }
+    expect(source.split("async function verifyGlobalAdmin")[1]!.split("export const ")[0]).toContain('.is("institution_id", null)');
+  });
+});
+
+describe("dashboard PIN cannot be cleared without knowing it", () => {
+  it("turning the PIN off or replacing it compares the current PIN on the server", () => {
+    const source = readFileSync("src/lib/security.functions.ts", "utf8");
+    const off = source.split("export const disablePin =")[1]!.split("export const ")[0]!;
+    expect(off.indexOf("pinMatches(existing, data.pin)")).toBeLessThan(off.indexOf("writePinRow"));
+    const set = source.split("export const setPin =")[1]!.split("export const ")[0]!;
+    expect(set.indexOf("pinMatches(existing, data.current_pin)")).toBeLessThan(set.indexOf("writePinRow"));
   });
 });

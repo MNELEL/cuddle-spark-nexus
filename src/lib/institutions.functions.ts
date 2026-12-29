@@ -16,6 +16,22 @@ async function verifyAdmin(supabase: SupabaseClient<Database>, userId: string) {
   if (!data) throw new Error("אין הרשאות מנהל");
 }
 
+/**
+ * System-wide admin only: an admin role that is not tied to one institution.
+ * An institution-scoped admin must not reach cross-institution data here.
+ */
+async function verifyGlobalAdmin(supabase: SupabaseClient<Database>, userId: string) {
+  const { data, error } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .is("institution_id", null)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error("אין הרשאות מנהל מערכת");
+}
+
 export const listInstitutions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -66,7 +82,7 @@ export const listInstitutionClasses = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => listInstitutionClassesSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await verifyAdmin(supabase, userId);
+    await verifyGlobalAdmin(supabase, userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -114,7 +130,7 @@ export const attachTeacherClassesToInstitution = createServerFn({ method: "POST"
   .inputValidator((d: unknown) => attachClassesSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await verifyAdmin(supabase, userId);
+    await verifyGlobalAdmin(supabase, userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: classes, error } = await supabaseAdmin
@@ -164,7 +180,7 @@ export const listRoleAuditLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    await verifyAdmin(supabase, userId);
+    await verifyGlobalAdmin(supabase, userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

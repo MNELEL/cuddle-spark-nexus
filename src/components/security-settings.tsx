@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getSecurity, setPin, disablePin, verifyPin } from "@/lib/security.functions";
+import { getSecurity, setPin, disablePin } from "@/lib/security.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ export function SecuritySettings() {
   const getSec = useServerFn(getSecurity);
   const setPinFn = useServerFn(setPin);
   const disableFn = useServerFn(disablePin);
-  const verifyFn = useServerFn(verifyPin);
 
   const { data, isLoading } = useQuery({
     queryKey: ["app_security"],
@@ -27,6 +26,7 @@ export function SecuritySettings() {
   const [disableOpen, setDisableOpen] = useState(false);
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [currentPin, setCurrentPin] = useState("");
   const [verifyInput, setVerifyInput] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,15 +40,21 @@ export function SecuritySettings() {
     setSaveFailed(false);
     if (!/^\d{4}$/.test(newPin)) { setErr("PIN חייב 4 ספרות"); return; }
     if (newPin !== confirmPin) { setErr("האימות לא תואם"); return; }
+    if (enabled && !/^\d{4}$/.test(currentPin)) { setErr("הזן את ה-PIN הנוכחי"); return; }
     setBusy(true);
     toast.loading(enabled ? "מעדכן PIN…" : "מפעיל נעילה…", { id: "pin_save" });
     try {
-      await setPinFn({ data: { pin: newPin } });
+      const r = await setPinFn({ data: enabled ? { pin: newPin, current_pin: currentPin } : { pin: newPin } });
+      if (!r.ok) {
+        setErr("ה-PIN הנוכחי שגוי");
+        toast.error("ה-PIN הנוכחי שגוי — ה-PIN לא עודכן", { id: "pin_save" });
+        return;
+      }
       toast.success(enabled ? "ה-PIN עודכן בהצלחה" : "ה-PIN נשמר ונעילת הלוח הופעלה", { id: "pin_save" });
-      sessionStorage.setItem("ca_pin_unlocked", "1");
+      sessionStorage.setItem("ca_pin_unlocked", r.token);
       qc.invalidateQueries({ queryKey: ["app_security"] });
       setSetOpen(false);
-      setNewPin(""); setConfirmPin("");
+      setNewPin(""); setConfirmPin(""); setCurrentPin("");
     } catch (e: any) {
       setErr(e?.message ?? "שגיאה");
       setSaveFailed(true);
@@ -62,15 +68,13 @@ export function SecuritySettings() {
     setBusy(true);
     toast.loading("מכבה נעילה…", { id: "pin_disable" });
     try {
-      const r = await verifyFn({ data: { pin: verifyInput } });
+      const r = await disableFn({ data: { pin: verifyInput } });
       if (!r.ok) {
         setErr("PIN שגוי");
         setDisableFailed(true);
         toast.error("PIN שגוי — הנעילה לא כובתה", { id: "pin_disable" });
-        setBusy(false);
         return;
       }
-      await disableFn();
       sessionStorage.removeItem("ca_pin_unlocked");
       qc.invalidateQueries({ queryKey: ["app_security"] });
       toast.success("נעילת הלוח כובתה בהצלחה", { id: "pin_disable" });
@@ -142,10 +146,22 @@ export function SecuritySettings() {
       </Card>
 
       {/* Set / change PIN dialog */}
-      <Dialog open={setOpen} onOpenChange={(o) => { setSetOpen(o); if (!o) { setErr(null); setSaveFailed(false); setNewPin(""); setConfirmPin(""); } }}>
+      <Dialog open={setOpen} onOpenChange={(o) => { setSetOpen(o); if (!o) { setErr(null); setSaveFailed(false); setNewPin(""); setConfirmPin(""); setCurrentPin(""); } }}>
         <DialogContent dir="rtl" className="sm:max-w-sm">
           <DialogHeader><DialogTitle>{enabled ? "שנה PIN" : "הגדר PIN חדש"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            {enabled && (
+              <div>
+                <Label htmlFor="current-pin">PIN נוכחי</Label>
+                <Input
+                  id="current-pin"
+                  inputMode="numeric" maxLength={4} value={currentPin}
+                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  className="text-center text-2xl font-mono-tabular tracking-[0.4em]"
+                  placeholder="••••"
+                />
+              </div>
+            )}
             <div>
               <Label>PIN חדש (4 ספרות)</Label>
               <Input
@@ -177,7 +193,7 @@ export function SecuritySettings() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSetOpen(false)}>בטל</Button>
-            <Button onClick={handleSave} disabled={busy || newPin.length !== 4 || confirmPin.length !== 4}>
+            <Button onClick={handleSave} disabled={busy || newPin.length !== 4 || confirmPin.length !== 4 || (enabled && currentPin.length !== 4)}>
               {busy ? (<><Loader2 className="ms-1 h-4 w-4 animate-spin" /> שומר…</>) : "שמור"}
             </Button>
           </DialogFooter>

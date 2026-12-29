@@ -128,3 +128,56 @@ export function validateUploadFile(
       : `סוג הקובץ "${file.name}" אינו נתמך`,
   };
 }
+
+/**
+ * סוגי הקבצים שמותר לשמור בספריית החומרים מתוך העלאה, והסוג שבו הם נשמרים.
+ * הסוג נגזר מהסיומת בצד השרת ולא ממה שהדפדפן הצהיר, כך שקובץ לא יוגש
+ * כדף אינטרנט או כסקריפט. SVG ו-HTML אינם ברשימה בכוונה.
+ */
+const STORED_RESOURCE_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  heic: "image/heic",
+  heif: "image/heif",
+  avif: "image/avif",
+  txt: "text/plain",
+  md: "text/markdown",
+  rtf: "application/rtf",
+  csv: "text/csv",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+export type StoredResourceCheck =
+  | { ok: true; contentType: string }
+  | { ok: false; message: string };
+
+/** בדיקת צד-שרת לפני שמירת קובץ שהועלה בספריית החומרים: סוג וגודל */
+export function checkStoredResourceFile(
+  file: { name: string; size: number },
+  maxSizeMb: number = MAX_UPLOAD_MB,
+): StoredResourceCheck {
+  const ext = /\.([a-z0-9]+)$/i.exec(file.name.trim())?.[1]?.toLowerCase() ?? "";
+  const contentType = STORED_RESOURCE_TYPES[ext];
+  if (!contentType) {
+    return { ok: false, message: "סוג הקובץ אינו נתמך. אפשר לשמור: תמונה, PDF, Word, גיליון, מצגת או טקסט" };
+  }
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    return { ok: false, message: "הקובץ ריק — העלה קובץ אחר" };
+  }
+  if (file.size > maxSizeMb * 1024 * 1024) {
+    return { ok: false, message: `הקובץ גדול מדי — המקסימום הוא ${maxSizeMb}MB` };
+  }
+  return { ok: true, contentType };
+}

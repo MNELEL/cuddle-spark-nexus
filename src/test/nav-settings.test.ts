@@ -169,15 +169,17 @@ describe.skipIf(!hasTestEnv)("settings reads for a fresh user", () => {
     expect(data).toBeNull();
   });
 
-  it("security read returns a disabled PIN (getSecurity)", async () => {
-    const { data, error } = await user.client
+  it("the PIN row cannot be read or changed directly by its owner", async () => {
+    const read = await user.client
       .from("app_security")
       .select("pin_enabled, pin_hash")
       .eq("user_id", user.id)
       .maybeSingle();
-    expect(error).toBeNull();
-    expect(Boolean(data?.pin_enabled)).toBe(false);
-    expect(Boolean(data?.pin_hash)).toBe(false);
+    expect(read.data).toBeNull();
+    const write = await user.client
+      .from("app_security")
+      .upsert({ user_id: user.id, pin_enabled: false, pin_hash: null, pin_salt: null });
+    expect(write.error).not.toBeNull();
   });
 
   it("reminder preferences read falls back to defaults (getReminderPreferences)", async () => {

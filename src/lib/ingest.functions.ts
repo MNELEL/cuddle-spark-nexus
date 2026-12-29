@@ -1002,14 +1002,33 @@ export const commitResource = createServerFn({ method: "POST" })
       extracted: ResourceExtracted | null;
     } | null;
     let filePath: string | null = null;
+    let storedType: string | null = null;
     if (job?.source_path) {
+      // The staged file is caller-controlled: check type and size on the server
+      // before it is copied into the library.
+      if (!job.source_path.startsWith(`${context.userId}/`) || job.source_path.includes("..")) {
+        throw new Error("הקובץ לא נמצא.");
+      }
+      const { checkStoredResourceFile } = await import("./upload-accept");
+      const slash = job.source_path.lastIndexOf("/");
+      const listed = await context.supabase.storage.from("ingest-staging")
+        .list(job.source_path.slice(0, slash), { search: job.source_path.slice(slash + 1), limit: 5 });
+      const meta = (listed.data ?? []).find((f) => f.name === job.source_path.slice(slash + 1));
+      const declaredSize = Number((meta?.metadata as { size?: number } | null | undefined)?.size);
+      if (Number.isFinite(declaredSize)) {
+        const pre = checkStoredResourceFile({ name: job.file_name, size: declaredSize });
+        if (!pre.ok) throw new Error(pre.message);
+      }
       const dl = await context.supabase.storage.from("ingest-staging").download(job.source_path);
       if (dl.data) {
+        const check = checkStoredResourceFile({ name: job.file_name, size: dl.data.size });
+        if (!check.ok) throw new Error(check.message);
+        storedType = check.contentType;
         const safeName = job.file_name.replace(/[^\w.\-\u0590-\u05FF]+/g, "_").slice(-80);
         const target = `${context.userId}/${Date.now()}-${safeName}`;
         const up = await context.supabase.storage
           .from("teaching-resources")
-          .upload(target, dl.data, { contentType: job.mime_type || "application/octet-stream", upsert: false });
+          .upload(target, dl.data, { contentType: check.contentType, upsert: false });
         if (up.error) console.error("[storage copy]", up.error);
         else filePath = target;
       }
@@ -1025,7 +1044,7 @@ export const commitResource = createServerFn({ method: "POST" })
       tags: data.tags,
       topic_id: data.topic_id ?? null,
       file_path: filePath,
-      mime_type: job?.mime_type ?? null,
+      mime_type: storedType ?? job?.mime_type ?? null,
       content: {
         body: data.body,
         original_text: data.original_text,
