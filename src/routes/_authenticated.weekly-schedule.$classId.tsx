@@ -239,6 +239,10 @@ function WeeklySchedulePage() {
   const openNew = (day: WeeklyDayKey, hour: number) => setDialog({ open: true, day, hour, editing: null });
   const openEdit = (l: WeeklyLesson) => setDialog({ open: true, day: l.day_key, hour: l.hour, editing: l });
 
+  /** שיעור שכלל קבוע מוציא משעות הלימוד: נשאר כאן לעריכה, מעומעם, ולא מופיע בשאר המסכים. */
+  const outOfHours = (l: WeeklyLesson, iso: string) =>
+    !slotAllowed({ ...year.rulesForDate(iso), noSchool: false }, l.hour, l.minute);
+
   const printWeek = () =>
     printHtmlTable({
       title: `לוח שבועי · ${weekLabel}`,
@@ -249,7 +253,8 @@ function WeeklySchedulePage() {
         ...DAYS.map((d, i) => {
           const iso = weekDates[i]!;
           const cell = (byCell.get(`${d.key}-${hour}`) ?? [])
-            .map((l) => [l.title, l.subject].filter(Boolean).join(" · "))
+            .filter((l) => !outOfHours(l, iso))
+            .map((l) => [l.minute ? timeLabel(l.hour, l.minute) : "", l.title, l.subject].filter(Boolean).join(" · "))
             .join("\n");
           return { text: cell || "—", off: !year.isTeachingDate(iso) };
         }),
@@ -358,7 +363,11 @@ function WeeklySchedulePage() {
                             <div key={day.key} className={off ? "opacity-60" : blocked ? "opacity-50" : ""} title={blocked ? "מחוץ לשעות הלימוד לפי כלל קבוע" : undefined}>
                               <DroppableCell dayKey={day.key} hour={hour} onClickEmpty={() => openNew(day.key, hour)}>
                                 {cellLessons.map((l) => (
-                                  <div key={l.id} data-no-cell onClick={() => openEdit(l)}>
+                                  <div
+                                    key={l.id} data-no-cell onClick={() => openEdit(l)}
+                                    className={!blocked && outOfHours(l, weekDates[i]!) ? "opacity-50" : undefined}
+                                    title={outOfHours(l, weekDates[i]!) ? "מחוץ לשעות הלימוד לפי כלל קבוע" : undefined}
+                                  >
                                     <DraggableLesson
                                       lesson={l}
                                       color={subjectColor(l.subject, colorMap)}
@@ -416,7 +425,11 @@ function WeeklySchedulePage() {
                         </button>
                       ) : (
                         cellLessons.map((l) => (
-                          <div key={l.id} onClick={() => openEdit(l)} className="cursor-pointer">
+                          <div
+                            key={l.id} onClick={() => openEdit(l)}
+                            className={`cursor-pointer ${outOfHours(l, dayIso) ? "opacity-50" : ""}`}
+                            title={outOfHours(l, dayIso) ? "מחוץ לשעות הלימוד לפי כלל קבוע" : undefined}
+                          >
                             <LessonChip
                               lesson={l}
                               color={subjectColor(l.subject, colorMap)}

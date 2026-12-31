@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { closureFor, closureText, dayKeyOfIso, hhmm, lessonName, weekStartIso } from "@/lib/schedule-view";
+import { loadActiveRules, makeRuleFilter } from "@/lib/schedule-rules-filter";
 
 /**
  * מעקב יומי לכיתה: שעות היום, דירוג לכל תלמיד בכל שעה,
@@ -122,7 +123,7 @@ export const getDayData = createServerFn({ method: "POST" })
       manual = await loadSlots(supabase, data.classId, { manualOnly: true });
     }
 
-    const [ratings, events, att, bonus, lessonsRes, closuresRes] = await Promise.all([
+    const [ratings, events, att, bonus, lessonsRes, closuresRes, rules] = await Promise.all([
       supabase
         .from("session_ratings")
         .select("student_id,slot_id,scores,readiness,listening,behavior,work_done")
@@ -158,6 +159,7 @@ export const getDayData = createServerFn({ method: "POST" })
         .eq("class_id", data.classId)
         .lte("start_date", data.date)
         .gte("end_date", data.date),
+      loadActiveRules(supabase, data.classId),
     ]);
     for (const r of [ratings, events, att, bonus, lessonsRes, closuresRes]) {
       if (r.error) { console.error("[DB Error]", r.error); throw new Error("טעינת נתוני היום נכשלה."); }
@@ -167,11 +169,32 @@ export const getDayData = createServerFn({ method: "POST" })
     const manualIds = new Set(manual.map((s) => s.id));
     const hasManualRatings = ratingRows.some((r) => manualIds.has(r.slot_id as string));
 
+    const loadSubjectRows = async () => {
+      const { data: rows, error } = await supabase
+        .from("class_day_slots")
+        .select("id,label,order_index,rated,criteria,subject,active")
+        .eq("class_id", data.classId)
+        .not("subject", "is", null);
+      if (error) { console.error("[DB Error]", error); throw new Error("טעינת העמודות נכשלה."); }
+      return (rows ?? []) as any[];
+    };
+
     // שיעורי היום לפי המערכת, בסדר שעות, מקובצים לפי מקצוע
-    const lessons = ((lessonsRes.data ?? []) as any[])
+    const allLessons = ((lessonsRes.data ?? []) as any[])
       .map((l) => ({ name: lessonName({ subject: l.subject, title: l.title ?? "" }), hour: l.hour as number, minute: (l.minute ?? 0) as number }))
       .filter((l) => l.name)
       .sort((a, b) => a.hour - b.hour || a.minute - b.minute);
+
+    // כלל קבוע מסיר שיעורים שמחוץ לשעות היום, אבל מקצוע שכבר דורג היום נשאר כדי שדירוג שמור לא ייעלם
+    const overrides = (closuresRes.data ?? []) as any[];
+    const ruleFilter = makeRuleFilter(rules, overrides);
+    const inHours = (l: { hour: number; minute: number }) => ruleFilter.allows(data.date, l.hour, l.minute);
+    let ratedSubjects = new Set<string>();
+    if (ratingRows.length && !allLessons.every(inHours)) {
+      const ratedIds = new Set(ratingRows.map((r) => r.slot_id as string));
+      ratedSubjects = new Set((await loadSubjectRows()).filter((r) => ratedIds.has(r.id as string)).map((r) => r.subject as string));
+    }
+    const lessons = allLessons.filter((l) => inHours(l) || ratedSubjects.has(l.name));
     const timetable = lessons.length > 0 && !hasManualRatings;
 
     let slots: DaySlot[] = manual;
@@ -182,15 +205,6 @@ export const getDayData = createServerFn({ method: "POST" })
         if (!timesBy.has(l.name)) { timesBy.set(l.name, []); order.push(l.name); }
         timesBy.get(l.name)!.push(hhmm(l.hour, l.minute));
       }
-      const loadSubjectRows = async () => {
-        const { data: rows, error } = await supabase
-          .from("class_day_slots")
-          .select("id,label,order_index,rated,criteria,subject,active")
-          .eq("class_id", data.classId)
-          .not("subject", "is", null);
-        if (error) { console.error("[DB Error]", error); throw new Error("טעינת העמודות נכשלה."); }
-        return (rows ?? []) as any[];
-      };
       let rows = await loadSubjectRows();
       const have = new Set(rows.map((r) => r.subject as string));
       const missing = order.filter((n) => !have.has(n));
@@ -225,7 +239,7 @@ export const getDayData = createServerFn({ method: "POST" })
         }));
     }
 
-    const closure = closureFor(data.date, (closuresRes.data ?? []) as any[]);
+    const closure = closureFor(data.date, [...overrides, ...ruleFilter.closures(data.date, data.date)]);
 
     return {
       mode: timetable ? "timetable" : "manual",

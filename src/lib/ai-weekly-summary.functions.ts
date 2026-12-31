@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callLovableAI } from "@/lib/ai-gateway.server";
+import { lessonDateIso } from "@/lib/schedule-view";
+import { loadActiveRules, makeRuleFilter } from "@/lib/schedule-rules-filter";
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -121,7 +123,7 @@ export const buildWeeklySummary = createServerFn({ method: "POST" })
         .order("date", { ascending: true }),
       context.supabase
         .from("weekly_lessons")
-        .select("id,title,subject,day_key,hour")
+        .select("id,title,subject,day_key,hour,minute")
         .eq("class_id", classId)
         .eq("week_start", weekStart),
       context.supabase
@@ -156,7 +158,10 @@ export const buildWeeklySummary = createServerFn({ method: "POST" })
     }
 
     const events = eventsRes.data ?? [];
-    const lessons = lessonsRes.data ?? [];
+    const ruleFilter = makeRuleFilter(await loadActiveRules(context.supabase, classId));
+    const lessons = (lessonsRes.data ?? []).filter((l) =>
+      ruleFilter.allows(lessonDateIso(weekStart, l.day_key), l.hour, l.minute ?? 0),
+    );
     const behaviors = behaviorRes.data ?? [];
     const attendance = attendanceRes.data ?? [];
 

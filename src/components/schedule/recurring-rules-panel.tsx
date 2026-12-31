@@ -52,6 +52,8 @@ export function RecurringRulesPanel({ classId }: { classId: string }) {
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["recurring-rules", classId] });
     void qc.invalidateQueries({ queryKey: ["weekly-lessons", classId] });
+    void qc.invalidateQueries({ queryKey: ["day", classId] });
+    void qc.invalidateQueries({ queryKey: ["pacing", classId] });
   };
 
   const saveM = useMutation({
@@ -71,7 +73,7 @@ export function RecurringRulesPanel({ classId }: { classId: string }) {
         <CardTitle className="text-base">כללים קבועים — סיום מוקדם, התחלה מאוחרת וראש חודש</CardTitle>
         <CardDescription>
           כללים חוזרים לנצח ואינם דורשים הזנת תאריכים. ראש חודש מזוהה אוטומטית מלוח השנה העברי,
-          וכללים אלו נאכפים גם בהחלת המערכת הקבועה על השבועות.
+          והכללים חלים מיד בכל המסכים, גם על שבועות שכבר מולאו. שיעור שמחוץ לשעות מוסתר ולא נמחק.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
