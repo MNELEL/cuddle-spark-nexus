@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { addDaysIso, lessonDateIso, weekStartIso, type ScheduleClosure } from "@/lib/schedule-view";
+import { loadActiveRules, makeRuleFilter } from "@/lib/schedule-rules-filter";
 
 /**
  * מקור אחד לקריאת מערכת השעות של כיתה בטווח תאריכים: שיעורים (weekly_lessons) וימים ללא לימודים.
@@ -36,7 +37,7 @@ export const getScheduleRange = createServerFn({ method: "POST" })
     const weekStarts: string[] = [];
     for (let w = weekStartIso(data.from); w <= data.to; w = addDaysIso(w, 7)) weekStarts.push(w);
 
-    const [lessonsRes, closuresRes] = await Promise.all([
+    const [lessonsRes, closuresRes, rules] = await Promise.all([
       supabase
         .from("weekly_lessons")
         .select("id,week_start,day_key,hour,minute,duration,subject,title,notes")
@@ -48,11 +49,15 @@ export const getScheduleRange = createServerFn({ method: "POST" })
         .eq("class_id", data.classId)
         .lte("start_date", data.to)
         .gte("end_date", data.from),
+      loadActiveRules(supabase, data.classId),
     ]);
     if (lessonsRes.error || closuresRes.error) {
       console.error("[DB Error]", lessonsRes.error ?? closuresRes.error);
       throw new Error("טעינת מערכת השעות נכשלה.");
     }
+
+    const overrides = (closuresRes.data ?? []) as ScheduleClosure[];
+    const ruleFilter = makeRuleFilter(rules, overrides);
 
     const lessons: ViewLesson[] = ((lessonsRes.data ?? []) as any[])
       .map((r) => ({
@@ -66,8 +71,8 @@ export const getScheduleRange = createServerFn({ method: "POST" })
         title: (r.title ?? "") as string,
         notes: (r.notes ?? null) as string | null,
       }))
-      .filter((l) => l.date >= data.from && l.date <= data.to)
+      .filter((l) => l.date >= data.from && l.date <= data.to && ruleFilter.allows(l.date, l.hour, l.minute))
       .sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour || a.minute - b.minute);
 
-    return { lessons, closures: (closuresRes.data ?? []) as ScheduleClosure[] };
+    return { lessons, closures: [...overrides, ...ruleFilter.closures(data.from, data.to)] };
   });

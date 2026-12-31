@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { loadActiveRules, makeRuleFilter } from "@/lib/schedule-rules-filter";
 import { closureFor, lessonDateIso, lessonName, weekStartIso } from "@/lib/schedule-view";
 import { planSubject, rangeText, relabel, respread, splitWeek } from "@/lib/pacing-math";
 
@@ -75,6 +76,7 @@ export async function loadFutureLessons(supabase: any, classId: string, today: s
     .gte("end_date", today);
   if (oErr) { console.error("[DB Error]", oErr); throw new Error("טעינת לוח השנה נכשלה."); }
   const closures = (ov ?? []) as any[];
+  const ruleFilter = makeRuleFilter(await loadActiveRules(supabase, classId), closures);
   return rows
     .map((r) => ({
       id: r.id as string,
@@ -84,7 +86,7 @@ export async function loadFutureLessons(supabase: any, classId: string, today: s
       hour: r.hour as number,
       minute: (r.minute ?? 0) as number,
     }))
-    .filter((l) => l.name && l.date >= today && !closureFor(l.date, closures))
+    .filter((l) => l.name && l.date >= today && !closureFor(l.date, closures) && ruleFilter.allows(l.date, l.hour, l.minute))
     .sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour || a.minute - b.minute);
 }
 

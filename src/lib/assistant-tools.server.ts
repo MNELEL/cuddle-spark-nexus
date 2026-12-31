@@ -1,4 +1,5 @@
 import { HDate } from "@hebcal/core";
+import { loadActiveRules, makeRuleFilter } from "@/lib/schedule-rules-filter";
 import { addDaysIso, dayKeyOfIso, hhmm, isoDate, lessonDateIso, lessonName, weekStartIso } from "@/lib/schedule-view";
 
 /**
@@ -223,9 +224,11 @@ export const READ_TOOLS: ReadTool[] = [
       const ws = weekStartIso(/^\d{4}-\d{2}-\d{2}$/.test(String(a?.week_of ?? "")) ? String(a.week_of) : ctx.today);
       const { data, error } = await ctx.supabase.from("weekly_lessons").select("day_key,hour,minute,subject,title,notes").eq("class_id", ctx.classId).eq("week_start", ws);
       if (error) { console.error("[DB Error]", error); throw new Error("טעינת המערכת נכשלה"); }
+      const ruleFilter = makeRuleFilter(await loadActiveRules(ctx.supabase, ctx.classId));
       return {
         week_start: ws,
         lessons: (data ?? [])
+          .filter((l: any) => ruleFilter.allows(lessonDateIso(ws, l.day_key), l.hour, l.minute ?? 0))
           .map((l: any) => ({ date: lessonDateIso(ws, l.day_key), time: hhmm(l.hour, l.minute ?? 0), subject: lessonName(l), note: l.notes || undefined }))
           .sort((x: any, y: any) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time)),
       };
