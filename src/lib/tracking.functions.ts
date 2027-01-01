@@ -31,6 +31,28 @@ export const listAttendanceByStudent = createServerFn({ method: "POST" })
     return rows ?? [];
   });
 
+/** כל סימוני הנוכחות בטווח. נקרא בדפים, כי השרת מחזיר עד 1,000 שורות בכל פעם. */
+export const listAttendanceRange = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    classId: z.string().uuid(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const PAGE = 1000;
+    const all: { student_id: string; date: string; status: string }[] = [];
+    for (;;) {
+      const { data: rows, error } = await context.supabase
+        .from("attendance").select("student_id,date,status")
+        .eq("class_id", data.classId).gte("date", data.from).lte("date", data.to)
+        .order("date").order("id").range(all.length, all.length + PAGE - 1);
+      if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
+      all.push(...(rows ?? []));
+      if ((rows?.length ?? 0) < PAGE) return all;
+    }
+  });
+
 export const upsertAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({

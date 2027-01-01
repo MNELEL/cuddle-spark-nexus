@@ -1,7 +1,7 @@
 import { callLovableAI } from "./ai-gateway.server";
 import { assessExtractedText, type TextQualityResult } from "./extracted-text-quality";
 import {
-  STUDENT_LEVEL_LABELS, SUMMARY_SCOPE_LABELS, TASK_KIND_LABELS, DIFFICULTY_TEXT,
+  STUDENT_LEVEL_LABELS, SUMMARY_SCOPE_LABELS, TASK_KIND_LABELS, TASK_KIND_GUIDES, CARD_KINDS, DIFFICULTY_TEXT,
   type StudentLevel, type SummaryScope, type TaskKind,
 } from "./generator-options";
 
@@ -107,14 +107,18 @@ export async function buildTasks(input: {
         role: "system",
         content:
           SYSTEM_PROMPT +
-          " החזר את המשימות ממוספרות, ואת התשובות בסוף תחת הכותרת 'תשובות'." +
+          (input.kind === "reflection"
+            ? " החזר את השאלות ממוספרות."
+            : " החזר את המשימות ממוספרות, ואת התשובות בסוף תחת הכותרת 'תשובות'.") +
           (input.styleContext ?? "") +
           (input.qualityGuard ?? ""),
       },
       {
         role: "user",
         content:
-          `הפק ${input.count} ${TASK_KIND_LABELS[input.kind]}.\n` +
+          (CARD_KINDS.includes(input.kind)
+            ? `הפק ${TASK_KIND_LABELS[input.kind]} ובו ${input.count} שאלות.\n${TASK_KIND_GUIDES[input.kind]}\n`
+            : `הפק ${input.count} ${TASK_KIND_LABELS[input.kind]}.\n`) +
           `רמת התלמידים: ${STUDENT_LEVEL_LABELS[input.level]}.\n` +
           `רמת קושי: ${DIFFICULTY_TEXT[input.difficulty]}.\n` +
           (input.notes ? `הנחיות נוספות מהרב: ${input.notes}\n` : "") +

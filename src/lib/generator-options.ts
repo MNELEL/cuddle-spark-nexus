@@ -29,7 +29,7 @@ export const SUMMARY_SCOPE_HINTS: Record<SummaryScope, string> = {
 /** כמות שאלות מוצעת בכפתורי בחירה */
 export const TASK_COUNTS = [3, 5, 8, 10] as const;
 
-export const TASK_KINDS = ["questions", "worksheet", "homework", "quiz", "discussion"] as const;
+export const TASK_KINDS = ["questions", "worksheet", "homework", "quiz", "discussion", "exit_ticket", "reflection"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   questions: "שאלות הבנה",
@@ -37,6 +37,15 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   homework: "שיעורי בית",
   quiz: "בוחן קצר",
   discussion: "נושאים לדיון בכיתה",
+  exit_ticket: "כרטיס יציאה",
+  reflection: "רפלקציה לסוף שיעור",
 };
+/** הנחיה נוספת ל-AI לסוגים שאינם דף משימות רגיל. */
+export const TASK_KIND_GUIDES: Partial<Record<TaskKind, string>> = {
+  exit_ticket: "כרטיס יציאה הוא דף קצר שהתלמיד ממלא בשתי הדקות האחרונות של השיעור. כל שאלה במשפט אחד, וניתנת לתשובה בשורה או שתיים.",
+  reflection: "אלו שאלות לחשיבה אישית על השיעור: מה הובן היטב, מה עדיין קשה ומה כדאי לחזק. אין להן תשובה נכונה אחת, ולכן אין לצרף תשובות.",
+};
+/** סוגים שמודפסים כשני כרטיסים בדף, עם מקום לשם. */
+export const CARD_KINDS: readonly TaskKind[] = ["exit_ticket", "reflection"];
 
 export const DIFFICULTY_TEXT = { easy: "קל", medium: "בינוני", hard: "מאתגר" } as const;

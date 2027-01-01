@@ -76,6 +76,7 @@ import { Route as ToolsExamGeneratorRouteImport } from './routes/tools.exam-gene
 import { Route as ToolsGroupMakerRouteImport } from './routes/tools.group-maker'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedAnalyticsClassIdRouteImport } from './routes/_authenticated.analytics.$classId'
+import { Route as AuthenticatedAttendanceReportClassIdRouteImport } from './routes/_authenticated.attendance-report.$classId'
 import { Route as AuthenticatedBulletinsClassIdRouteImport } from './routes/_authenticated.bulletins.$classId'
 import { Route as AuthenticatedCalendarClassIdRouteImport } from './routes/_authenticated.calendar.$classId'
 import { Route as AuthenticatedCertificatesClassIdRouteImport } from './routes/_authenticated.certificates.$classId'
@@ -86,6 +87,7 @@ import { Route as AuthenticatedDailyClassIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedExamGeneratorClassIdRouteImport } from './routes/_authenticated.exam-generator.$classId'
 import { Route as AuthenticatedExamScannerClassIdRouteImport } from './routes/_authenticated.exam-scanner.$classId'
 import { Route as AuthenticatedGamificationClassIdRouteImport } from './routes/_authenticated.gamification.$classId'
+import { Route as AuthenticatedHomeworkClassIdRouteImport } from './routes/_authenticated.homework.$classId'
 import { Route as AuthenticatedPacingClassIdRouteImport } from './routes/_authenticated.pacing.$classId'
 import { Route as AuthenticatedParentsClassIdRouteImport } from './routes/_authenticated.parents.$classId'
 import { Route as AuthenticatedPedagogicalClassIdRouteImport } from './routes/_authenticated.pedagogical.$classId'
@@ -466,6 +468,12 @@ const AuthenticatedAnalyticsClassIdRoute =
     path: '/analytics/$classId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAttendanceReportClassIdRoute =
+  AuthenticatedAttendanceReportClassIdRouteImport.update({
+    id: '/attendance-report/$classId',
+    path: '/attendance-report/$classId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedBulletinsClassIdRoute =
   AuthenticatedBulletinsClassIdRouteImport.update({
     id: '/bulletins/$classId',
@@ -524,6 +532,12 @@ const AuthenticatedGamificationClassIdRoute =
   AuthenticatedGamificationClassIdRouteImport.update({
     id: '/gamification/$classId',
     path: '/gamification/$classId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedHomeworkClassIdRoute =
+  AuthenticatedHomeworkClassIdRouteImport.update({
+    id: '/homework/$classId',
+    path: '/homework/$classId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedPacingClassIdRoute =
@@ -732,6 +746,7 @@ export interface FileRoutesByFullPath {
   '/tools/': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/analytics/$classId': typeof AuthenticatedAnalyticsClassIdRoute
+  '/attendance-report/$classId': typeof AuthenticatedAttendanceReportClassIdRoute
   '/bulletins/$classId': typeof AuthenticatedBulletinsClassIdRoute
   '/calendar/$classId': typeof AuthenticatedCalendarClassIdRoute
   '/certificates/$classId': typeof AuthenticatedCertificatesClassIdRoute
@@ -741,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/exam-generator/$classId': typeof AuthenticatedExamGeneratorClassIdRoute
   '/exam-scanner/$classId': typeof AuthenticatedExamScannerClassIdRoute
   '/gamification/$classId': typeof AuthenticatedGamificationClassIdRoute
+  '/homework/$classId': typeof AuthenticatedHomeworkClassIdRoute
   '/pacing/$classId': typeof AuthenticatedPacingClassIdRoute
   '/parents/$classId': typeof AuthenticatedParentsClassIdRoute
   '/pedagogical/$classId': typeof AuthenticatedPedagogicalClassIdRoute
@@ -828,6 +844,7 @@ export interface FileRoutesByTo {
   '/tools': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/analytics/$classId': typeof AuthenticatedAnalyticsClassIdRoute
+  '/attendance-report/$classId': typeof AuthenticatedAttendanceReportClassIdRoute
   '/bulletins/$classId': typeof AuthenticatedBulletinsClassIdRoute
   '/calendar/$classId': typeof AuthenticatedCalendarClassIdRoute
   '/certificates/$classId': typeof AuthenticatedCertificatesClassIdRoute
@@ -837,6 +854,7 @@ export interface FileRoutesByTo {
   '/exam-generator/$classId': typeof AuthenticatedExamGeneratorClassIdRoute
   '/exam-scanner/$classId': typeof AuthenticatedExamScannerClassIdRoute
   '/gamification/$classId': typeof AuthenticatedGamificationClassIdRoute
+  '/homework/$classId': typeof AuthenticatedHomeworkClassIdRoute
   '/pacing/$classId': typeof AuthenticatedPacingClassIdRoute
   '/parents/$classId': typeof AuthenticatedParentsClassIdRoute
   '/pedagogical/$classId': typeof AuthenticatedPedagogicalClassIdRoute
@@ -931,6 +949,7 @@ export interface FileRoutesById {
   '/tools/': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/analytics/$classId': typeof AuthenticatedAnalyticsClassIdRoute
+  '/_authenticated/attendance-report/$classId': typeof AuthenticatedAttendanceReportClassIdRoute
   '/_authenticated/bulletins/$classId': typeof AuthenticatedBulletinsClassIdRoute
   '/_authenticated/calendar/$classId': typeof AuthenticatedCalendarClassIdRoute
   '/_authenticated/certificates/$classId': typeof AuthenticatedCertificatesClassIdRoute
@@ -940,6 +959,7 @@ export interface FileRoutesById {
   '/_authenticated/exam-generator/$classId': typeof AuthenticatedExamGeneratorClassIdRoute
   '/_authenticated/exam-scanner/$classId': typeof AuthenticatedExamScannerClassIdRoute
   '/_authenticated/gamification/$classId': typeof AuthenticatedGamificationClassIdRoute
+  '/_authenticated/homework/$classId': typeof AuthenticatedHomeworkClassIdRoute
   '/_authenticated/pacing/$classId': typeof AuthenticatedPacingClassIdRoute
   '/_authenticated/parents/$classId': typeof AuthenticatedParentsClassIdRoute
   '/_authenticated/pedagogical/$classId': typeof AuthenticatedPedagogicalClassIdRoute
@@ -1034,6 +1054,7 @@ export interface FileRouteTypes {
     | '/tools/'
     | '/.lovable/oauth/consent'
     | '/analytics/$classId'
+    | '/attendance-report/$classId'
     | '/bulletins/$classId'
     | '/calendar/$classId'
     | '/certificates/$classId'
@@ -1043,6 +1064,7 @@ export interface FileRouteTypes {
     | '/exam-generator/$classId'
     | '/exam-scanner/$classId'
     | '/gamification/$classId'
+    | '/homework/$classId'
     | '/pacing/$classId'
     | '/parents/$classId'
     | '/pedagogical/$classId'
@@ -1130,6 +1152,7 @@ export interface FileRouteTypes {
     | '/tools'
     | '/.lovable/oauth/consent'
     | '/analytics/$classId'
+    | '/attendance-report/$classId'
     | '/bulletins/$classId'
     | '/calendar/$classId'
     | '/certificates/$classId'
@@ -1139,6 +1162,7 @@ export interface FileRouteTypes {
     | '/exam-generator/$classId'
     | '/exam-scanner/$classId'
     | '/gamification/$classId'
+    | '/homework/$classId'
     | '/pacing/$classId'
     | '/parents/$classId'
     | '/pedagogical/$classId'
@@ -1232,6 +1256,7 @@ export interface FileRouteTypes {
     | '/tools/'
     | '/.lovable/oauth/consent'
     | '/_authenticated/analytics/$classId'
+    | '/_authenticated/attendance-report/$classId'
     | '/_authenticated/bulletins/$classId'
     | '/_authenticated/calendar/$classId'
     | '/_authenticated/certificates/$classId'
@@ -1241,6 +1266,7 @@ export interface FileRouteTypes {
     | '/_authenticated/exam-generator/$classId'
     | '/_authenticated/exam-scanner/$classId'
     | '/_authenticated/gamification/$classId'
+    | '/_authenticated/homework/$classId'
     | '/_authenticated/pacing/$classId'
     | '/_authenticated/parents/$classId'
     | '/_authenticated/pedagogical/$classId'
@@ -1762,6 +1788,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsClassIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/attendance-report/$classId': {
+      id: '/_authenticated/attendance-report/$classId'
+      path: '/attendance-report/$classId'
+      fullPath: '/attendance-report/$classId'
+      preLoaderRoute: typeof AuthenticatedAttendanceReportClassIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/bulletins/$classId': {
       id: '/_authenticated/bulletins/$classId'
       path: '/bulletins/$classId'
@@ -1830,6 +1863,13 @@ declare module '@tanstack/react-router' {
       path: '/gamification/$classId'
       fullPath: '/gamification/$classId'
       preLoaderRoute: typeof AuthenticatedGamificationClassIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/homework/$classId': {
+      id: '/_authenticated/homework/$classId'
+      path: '/homework/$classId'
+      fullPath: '/homework/$classId'
+      preLoaderRoute: typeof AuthenticatedHomeworkClassIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/pacing/$classId': {
@@ -2037,6 +2077,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedUserManagementRoute: typeof AuthenticatedUserManagementRoute
   AuthenticatedWeeklySheetRoute: typeof AuthenticatedWeeklySheetRoute
   AuthenticatedAnalyticsClassIdRoute: typeof AuthenticatedAnalyticsClassIdRoute
+  AuthenticatedAttendanceReportClassIdRoute: typeof AuthenticatedAttendanceReportClassIdRoute
   AuthenticatedBulletinsClassIdRoute: typeof AuthenticatedBulletinsClassIdRoute
   AuthenticatedCalendarClassIdRoute: typeof AuthenticatedCalendarClassIdRoute
   AuthenticatedCertificatesClassIdRoute: typeof AuthenticatedCertificatesClassIdRoute
@@ -2046,6 +2087,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedExamGeneratorClassIdRoute: typeof AuthenticatedExamGeneratorClassIdRoute
   AuthenticatedExamScannerClassIdRoute: typeof AuthenticatedExamScannerClassIdRoute
   AuthenticatedGamificationClassIdRoute: typeof AuthenticatedGamificationClassIdRoute
+  AuthenticatedHomeworkClassIdRoute: typeof AuthenticatedHomeworkClassIdRoute
   AuthenticatedPacingClassIdRoute: typeof AuthenticatedPacingClassIdRoute
   AuthenticatedParentsClassIdRoute: typeof AuthenticatedParentsClassIdRoute
   AuthenticatedPedagogicalClassIdRoute: typeof AuthenticatedPedagogicalClassIdRoute
@@ -2095,6 +2137,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedUserManagementRoute: AuthenticatedUserManagementRoute,
   AuthenticatedWeeklySheetRoute: AuthenticatedWeeklySheetRoute,
   AuthenticatedAnalyticsClassIdRoute: AuthenticatedAnalyticsClassIdRoute,
+  AuthenticatedAttendanceReportClassIdRoute:
+    AuthenticatedAttendanceReportClassIdRoute,
   AuthenticatedBulletinsClassIdRoute: AuthenticatedBulletinsClassIdRoute,
   AuthenticatedCalendarClassIdRoute: AuthenticatedCalendarClassIdRoute,
   AuthenticatedCertificatesClassIdRoute: AuthenticatedCertificatesClassIdRoute,
@@ -2106,6 +2150,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedExamGeneratorClassIdRoute,
   AuthenticatedExamScannerClassIdRoute: AuthenticatedExamScannerClassIdRoute,
   AuthenticatedGamificationClassIdRoute: AuthenticatedGamificationClassIdRoute,
+  AuthenticatedHomeworkClassIdRoute: AuthenticatedHomeworkClassIdRoute,
   AuthenticatedPacingClassIdRoute: AuthenticatedPacingClassIdRoute,
   AuthenticatedParentsClassIdRoute: AuthenticatedParentsClassIdRoute,
   AuthenticatedPedagogicalClassIdRoute: AuthenticatedPedagogicalClassIdRoute,

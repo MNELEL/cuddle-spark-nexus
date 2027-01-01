@@ -3,7 +3,8 @@ import { HDate, HebrewCalendar, flags } from "@hebcal/core";
 import { hebrewDayInfo } from "@/lib/hebrew-calendar";
 import type { AttendanceStatus } from "@/lib/offline-queue";
 
-export const PLUS_REASONS = ["השתתפות מצוינת", "עבודה טובה", "עזרה לחבר", "שיפור ניכר", "עמידה במשימה"];
+export const PLUS_REASONS = ["השתתפות מצוינת", "עבודה טובה", "עזרה לחבר", "שיפור ניכר", "עמידה במשימה",
+  "הקשבה וריכוז", "שאלה מצוינת", "מאמץ יפה", "התמדה"];
 
 const CYCLE: AttendanceStatus[] = ["present", "absent", "late"];
 

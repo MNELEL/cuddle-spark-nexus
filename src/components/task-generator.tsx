@@ -21,9 +21,11 @@ import {
 import { GeneratorHistory } from "@/components/generator-history";
 import {
   STUDENT_LEVELS, STUDENT_LEVEL_LABELS, STUDENT_LEVEL_HINTS,
-  TASK_KINDS, TASK_KIND_LABELS, TASK_COUNTS,
+  TASK_KINDS, TASK_KIND_LABELS, TASK_COUNTS, CARD_KINDS,
   type StudentLevel, type TaskKind,
 } from "@/lib/generator-options";
+import { printHtml } from "@/lib/print-html";
+import { TASK_PRINT_CSS, taskPrintBody } from "@/lib/task-print";
 import { OptionButtons, OutputPanel, useResourceOptions } from "@/components/generator-shared";
 
 /** מחולל משימות מחומר בספרייה או מנושא חופשי */
@@ -213,6 +215,11 @@ export function TaskGenerator() {
       </Card>
       <OutputPanel
         text={text} onTextChange={setText} saving={saveMut.isPending}
+        onPrint={() => {
+          if (!printHtml(TASK_KIND_LABELS[kind], taskPrintBody(TASK_KIND_LABELS[kind], text, CARD_KINDS.includes(kind)), TASK_PRINT_CSS)) {
+            toast.error("ההדפסה לא זמינה בדפדפן הזה");
+          }
+        }}
         onSave={() => saveMut.mutate()} saveLabel="שמור את המשימות כחומר חדש בספרייה"
         savingVersion={storeVersion.isPending || updateMut.isPending}
         versionButtonLabel={versionId ? "עדכן גרסה" : "שמור גרסה"}
