@@ -47,6 +47,8 @@ type ClassAction = {
 const CLASS_ACTIONS: ClassAction[] = [
   { label: "תעודות", template: "/certificates/", icon: Award, group: "דוחות והפקות" },
   { label: "דוח כיתה", template: "/reports/", icon: FileText, group: "דוחות והפקות" },
+  { label: "שיעורי בית", template: "/homework/", icon: ClipboardList, group: "דוחות והפקות" },
+  { label: "דוח נוכחות חודשי", template: "/attendance-report/", icon: Calendar, group: "דוחות והפקות" },
   { label: "אנליטיקה", template: "/analytics/", icon: TrendingUp, group: "דוחות והפקות" },
   { label: "יומן אירועים", template: "/calendar/", icon: Calendar, group: "דוחות והפקות" },
   { label: "עלון שבועי", template: "/bulletins/", icon: Sparkles, group: "AI ומבחנים" },

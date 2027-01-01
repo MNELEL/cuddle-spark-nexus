@@ -84,6 +84,8 @@ export const TOOLS: ToolEntry[] = [
   { to: "/daily/$classId", section: "docs", requires: "classes", classScoped: true, icon: "FileText", label: "סיכום יומי", desc: "דוח יומי להדפסה ולשליחה" },
   { to: "/daily-report/$classId", section: "docs", requires: "classes", classScoped: true, icon: "CalendarDays", label: "דוח תיעוד יומי", desc: "כל ימי הלוח העברי עם תיעוד, נוכחות, ציונים ותובנות" },
   { to: "/bulletins/$classId", section: "docs", requires: "classes", classScoped: true, icon: "FileText", label: "עלון שבועי", desc: "עלון כיתתי עם סיכום, חידה ופעילויות" },
+  { to: "/homework/$classId", section: "assess", requires: "classes", classScoped: true, icon: "ClipboardList", label: "שיעורי בית ומטלות", desc: "מי הגיש ומי עוד לא, עם תזכורת מוכנה לשליחה" },
+  { to: "/attendance-report/$classId", section: "docs", requires: "classes", classScoped: true, icon: "FileText", label: "דוח נוכחות חודשי", desc: "סיכום לכל תלמיד לפי חודש עברי, להדפסה" },
   { to: "/reports/$classId", section: "docs", requires: "classes", classScoped: true, icon: "FileText", label: "דוחות", desc: "דוחות מעקב והתקדמות" },
   { to: "/parents/$classId", section: "docs", requires: "classes", classScoped: true, icon: "Mail", label: "קשר עם הורים", desc: "מיילים ותקשורת עם ההורים" },
   { to: "/share/$classId", section: "docs", requires: "classes", classScoped: true, icon: "Globe2", label: "שיתוף וקישורים", desc: "קישורי צפייה להורים ולעמוד הכיתה" },

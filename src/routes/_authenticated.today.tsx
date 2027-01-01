@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Check, Clock, FileCheck, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InstallAppCard } from "@/components/install-app-card";
@@ -107,6 +108,7 @@ function TodayBoard({ classId, classPicker }: { classId: string; classPicker: Re
   const [nameFormat] = useNameFormat();
   const [bells] = useState(savedBells);
   const [menuFor, setMenuFor] = useState<OrderableStudent | null>(null);
+  const [freeNote, setFreeNote] = useState("");
   const [fileFor, setFileFor] = useState<OrderableStudent | null>(null);
 
   const lessons = board.day.data?.lessons ?? [];
@@ -115,7 +117,8 @@ function TodayBoard({ classId, classPicker }: { classId: string; classPicker: Re
   const counts = countStatuses(ids, (id) => board.status.get(id));
   const failed = (board.students.isError && !board.students.data) || (board.day.isError && !board.day.data);
   const firstName = (s: OrderableStudent) => s.first_name?.trim() || s.name;
-  const choose = (run: (s: OrderableStudent) => void) => () => { if (menuFor) run(menuFor); setMenuFor(null); };
+  const closeMenu = () => { setMenuFor(null); setFreeNote(""); };
+  const choose = (run: (s: OrderableStudent) => void) => () => { if (menuFor) run(menuFor); closeMenu(); };
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
@@ -215,7 +218,7 @@ function TodayBoard({ classId, classPicker }: { classId: string; classPicker: Re
         </>
       )}
 
-      <Drawer open={!!menuFor} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
+      <Drawer open={!!menuFor} onOpenChange={(open) => { if (!open) closeMenu(); }}>
         <DrawerContent dir="rtl">
           <DrawerHeader className="text-start sm:text-start">
             <DrawerTitle>{menuFor?.name}</DrawerTitle>
@@ -233,12 +236,31 @@ function TodayBoard({ classId, classPicker }: { classId: string; classPicker: Re
               {([
                 ["missing_writing", "", "חסר כלי כתיבה"],
                 ["missing_books", "", "חסרים ספרים"],
+                ["exceptional", "הגיע לא מוכן", "הגיע לא מוכן"],
+                ["exceptional", "צריך להשקיע יותר", "צריך להשקיע יותר"],
                 ["exceptional", "הפרעה בשיעור", "הפרעה בשיעור"],
               ] as const).map(([kind, note, label]) => (
                 <Button key={label} variant="outline" className="h-11" onClick={choose((s) => board.addEvent({ studentId: s.id, kind, note }))}>
                   {label}
                 </Button>
               ))}
+            </div>
+            <div className="space-y-2 border-t pt-3">
+              <Input
+                className="h-11" value={freeNote} onChange={(e) => setFreeNote(e.target.value)} maxLength={200}
+                placeholder="משהו אחר במילים שלך" aria-label="משוב במילים שלך"
+              />
+              <div className="flex gap-2">
+                <Button className="h-11 flex-1" disabled={!freeNote.trim()} onClick={choose((s) => board.give(s.id, firstName(s), freeNote.trim()))}>
+                  <Plus className="ms-1 h-4 w-4" aria-hidden="true" />נקודה
+                </Button>
+                <Button
+                  variant="outline" className="h-11 flex-1" disabled={!freeNote.trim()}
+                  onClick={choose((s) => board.addEvent({ studentId: s.id, kind: "exceptional", note: freeNote.trim() }))}
+                >
+                  הערה בלי נקודה
+                </Button>
+              </div>
             </div>
           </div>
         </DrawerContent>

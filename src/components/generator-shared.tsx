@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, GitBranch, Loader2, Save } from "lucide-react";
+import { Copy, GitBranch, Loader2, Printer, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,7 +66,7 @@ export function OptionButtons<T extends string | number>({
 
 export function OutputPanel({
   text, onTextChange, saving, onSave, saveLabel,
-  onSaveVersion, savingVersion, versionButtonLabel,
+  onSaveVersion, savingVersion, versionButtonLabel, onPrint,
 }: {
   text: string;
   onTextChange: (v: string) => void;
@@ -76,6 +76,7 @@ export function OutputPanel({
   onSaveVersion: () => void;
   savingVersion: boolean;
   versionButtonLabel: string;
+  onPrint?: () => void;
 }) {
   if (!text) return null;
   return (
@@ -95,6 +96,11 @@ export function OutputPanel({
           >
             <Copy className="ms-1 h-4 w-4" aria-hidden /> העתק
           </Button>
+          {onPrint && (
+            <Button variant="outline" size="sm" onClick={onPrint} aria-label="הדפסת דף לתלמידים, בלי התשובות">
+              <Printer className="ms-1 h-4 w-4" aria-hidden /> הדפס לתלמידים
+            </Button>
+          )}
           <Button
             variant="outline" size="sm" onClick={onSaveVersion} disabled={savingVersion}
             aria-label={versionButtonLabel}

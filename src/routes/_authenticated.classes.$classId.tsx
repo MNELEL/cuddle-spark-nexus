@@ -40,7 +40,7 @@ import {
 import { ClassTeacherName } from "@/components/class-teacher-name";
 import { ClassLibraryStatus } from "@/components/class-library-status";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Heart, Ban, MoveHorizontal, Pencil, Plus, Trash2, FolderOpen, FileText, Sparkles, Trophy, Users, Library, Monitor, Upload, Printer, Copy, Dices, Globe2, Award, ScanText, TrendingUp, CalendarDays, Wand2, MessageSquare, MoreHorizontal, LayoutGrid, Pin, Search, Megaphone, ChevronUp, ChevronDown, ListOrdered, Check } from "lucide-react";
+import { ArrowRight, Heart, Ban, MoveHorizontal, Pencil, Plus, Trash2, FolderOpen, FileText, Sparkles, Trophy, Users, Library, Monitor, Upload, Printer, Copy, Dices, Globe2, Award, ScanText, TrendingUp, CalendarDays, Wand2, MessageSquare, MoreHorizontal, LayoutGrid, Pin, Search, Megaphone, ChevronUp, ChevronDown, ListOrdered, Check, ClipboardList } from "lucide-react";
 import { useShowGregorian } from "@/lib/date-display";
 import { toast } from "sonner";
 import { copyList, printList } from "@/lib/print-list";
@@ -105,8 +105,14 @@ function ClassToolsMenu({ classId, onAddAnnouncement }: { classId: string; onAdd
         <DropdownMenuItem asChild>
           <Link to="/pacing/$classId" params={{ classId }}><ListOrdered className="ms-1 h-4 w-4" /> תכנון קצב שנתי</Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/homework/$classId" params={{ classId }}><ClipboardList className="ms-1 h-4 w-4" /> שיעורי בית ומטלות</Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>דוחות וקשר עם הורים</DropdownMenuLabel>
+        <DropdownMenuItem asChild>
+          <Link to="/attendance-report/$classId" params={{ classId }}><CalendarDays className="ms-1 h-4 w-4" /> דוח נוכחות חודשי</Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/daily/$classId" params={{ classId }}><FileText className="ms-1 h-4 w-4" /> סיכום יומי</Link>
         </DropdownMenuItem>

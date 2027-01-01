@@ -73,6 +73,8 @@ export const MAP_SECTIONS: MapSection[] = [
   {
     title: "הערכה, ציונים ומבחנים",
     items: [
+      { to: "/homework/$classId", label: "שיעורי בית ומטלות", sub: "מעקב הגשה לכל תלמיד ותזכורת מוכנה לשליחה להורים" },
+      { to: "/attendance-report/$classId", label: "דוח נוכחות חודשי", sub: "נוכחות, איחורים וחיסורים לפי חודש עברי, מוכן להדפסה" },
       { to: "/exam-generator/$classId", label: "מחולל מבחנים", sub: "יצירת מבחן מותאם מהחומר שנלמד, בלחיצה אחת" },
       { to: "/exam-scanner/$classId", label: "סורק מבחנים", sub: "העלאת מבחן סרוק וניקוד אוטומטי בעזרת בינה מלאכותית" },
       { to: "/analytics/$classId", label: "אנליטיקת כיתה", sub: "מגמות ציונים והתפלגות, כולל שקלול לפי סוגי הערכה" },
