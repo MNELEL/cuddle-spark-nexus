@@ -91,7 +91,6 @@ export async function understandResource(
   }
 
   const raw = (await callLovableAI({
-    model: "google/gemini-2.5-flash",
     jsonResponse: true,
     messages: [
       { role: "system", content: SYSTEM },
