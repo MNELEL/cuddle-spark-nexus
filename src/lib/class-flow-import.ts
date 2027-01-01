@@ -47,6 +47,8 @@ export type ClassFlowData = {
   skipped: number;
   /** סוגי מידע שנמצאים בקובץ ואין להם ייבוא */
   notImported: string[];
+  /** ישויות שהייצוא עצמו נכשל בהן, כך שהקובץ חלקי */
+  failed: number;
 };
 
 export const RESOURCE_MARK = "מקור: Class-Flow ";
@@ -229,6 +231,7 @@ export function parseClassFlow(json: unknown): ClassFlowData {
     }), (e) => `${e.title}|${e.date}`),
     library: rows("LibraryItem", (r) => (r.is_archived === true ? null : toResource(r))),
     skipped,
+    failed: Object.keys((json as { errors?: object }).errors ?? {}).length,
     notImported: Object.entries(EXTRA).flatMap(([k, label]) => {
       const n = Array.isArray(data[k]) ? (data[k] as unknown[]).length : 0;
       return n ? [`${label} (${n})`] : [];

@@ -50,6 +50,8 @@ describe("קריאת קובץ Class-Flow", () => {
     expect(d.library).toHaveLength(1);
     expect(d.library[0]).toMatchObject({ source_prompt: "מקור: Class-Flow x1", content: { original_text: "טקסט", body: "קישור למקור: https://example.com/a" } });
     expect(d.skipped).toBe(3);
+    expect(d.failed).toBe(0);
+    expect(parseClassFlow({ ...file, errors: { Grade: "x" } }).failed).toBe(1);
     expect(d.notImported).toEqual(["מערכי שיעור (2)"]);
   });
   it("קובץ אחר נדחה", () => {

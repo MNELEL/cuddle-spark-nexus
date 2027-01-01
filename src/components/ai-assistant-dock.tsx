@@ -143,7 +143,7 @@ function readableParams(a: AssistantAction): string {
 }
 
 export function AiAssistantDock({ classId }: { classId: string }) {
-  const onStudentList = useRouterState({ select: (r) => /^\/(today$|homework\/|attendance-report\/)/.test(r.location.pathname) });
+  const onStudentList = useRouterState({ select: (r) => /^\/(today$|import-class-flow$|homework\/|attendance-report\/)/.test(r.location.pathname) });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);

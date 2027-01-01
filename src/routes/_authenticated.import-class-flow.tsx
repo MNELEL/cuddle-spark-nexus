@@ -95,7 +95,7 @@ function ImportClassFlowPage() {
         .map((s) => ({ ...s, targetId: choice[s.oldId] === NEW ? null : choice[s.oldId]! })) } });
       // אם הייבוא ייעצר בהמשך, ניסיון חוזר לא ייצור שוב את אותם תלמידים
       setChoice((c) => ({ ...c, ...r.ids }));
-      list.push({ label: "תלמידים", text: `${r.created} חדשים, ${r.updated} הושלמו בפרטים חסרים` });
+      list.push({ label: "תלמידים", text: `חדשים: ${r.created}, הושלמו פרטים חסרים: ${r.updated}` });
       const withStudent = <T extends { oldStudent: string }>(rows: T[]) => rows.flatMap(({ oldStudent, ...x }) => (r.ids[oldStudent] ? [{ ...x, student_id: r.ids[oldStudent]! }] : []));
       const all: ImportPart[] = [
         { part: "attendance", rows: withStudent(file.attendance) },
@@ -113,7 +113,7 @@ function ImportClassFlowPage() {
       let done = 1;
       setProgress({ done, total });
       const report = (key: PartKey, added: number, of: number) =>
-        list.push({ label: PARTS.find(([k]) => k === key)![1], text: added === of ? `${added} נוספו` : `${added} נוספו, ${of - added} כבר היו קיימים` });
+        list.push({ label: PARTS.find(([k]) => k === key)![1], text: added === of ? `נוספו ${added}` : `נוספו ${added}, כבר היו כאן ${of - added}` });
       for (const { p, chunks } of jobs) {
         let added = 0, missing = false;
         for (const rows of chunks) {
@@ -216,6 +216,7 @@ function ImportClassFlowPage() {
                 </label>
               ))}
             </div>
+            {file.failed > 0 && <p role="alert" className="text-sm text-destructive">הקובץ חלקי: חסרים בו {file.failed} סוגי מידע שלא נקראו בזמן הייצוא. כדאי להוריד אותו שוב.</p>}
             {file.skipped > 0 && <p className="text-xs text-muted-foreground">{file.skipped} רשומות לא ייובאו, כי הן בארכיון או שחסר בהן תלמיד, תאריך או תוכן.</p>}
             {file.notImported.length > 0 && <p className="text-xs text-muted-foreground">נשארים ב-Class-Flow בלבד: {file.notImported.join(", ")}.</p>}
             <p className="text-xs text-muted-foreground">קבצים ותמונות עוברים כקישור למקור, לא כעותק.</p>
