@@ -18,6 +18,8 @@ import { analyzeExamPhoto, type ExamScanResult, type ExamRubricItem } from "@/li
 import { listStudents } from "@/lib/students.functions";
 import { upsertGrade } from "@/lib/tracking.functions";
 import { getClass } from "@/lib/classes.functions";
+import { isoOf } from "@/lib/hebrew-months";
+import { matchStudentByName } from "@/lib/exam-stats";
 import { KODESH_SUBJECTS } from "@/lib/kodesh-subjects";
 
 export const Route = createFileRoute("/_authenticated/exam-scanner/$classId")({
@@ -44,7 +46,6 @@ async function fileToBase64(file: File): Promise<{ base64: string; mime: string 
   });
 }
 
-function today() { return new Date().toISOString().slice(0, 10); }
 
 function ExamScannerPage() {
   const { classId } = Route.useParams();
@@ -70,6 +71,7 @@ function ExamScannerPage() {
   const onPick = (f: File | null) => {
     setFile(f);
     setResult(null);
+    setSelectedStudentId(""); // מבחן חדש לא יורש את התלמיד הקודם
     if (!f) { setPreview(""); return; }
     const url = URL.createObjectURL(f);
     setPreview(url);
@@ -83,13 +85,7 @@ function ExamScannerPage() {
     },
     onSuccess: (r) => {
       setResult(r);
-      // try to auto-match student
-      if (students && r.studentName) {
-        const norm = r.studentName.trim();
-        const match = students.find((s) => s.name.trim() === norm)
-          ?? students.find((s) => s.name.includes(norm) || norm.includes(s.name));
-        if (match) setSelectedStudentId(match.id);
-      }
+      setSelectedStudentId(matchStudentByName(r.studentName, students ?? []) ?? "");
       toast.success("המבחן נותח בהצלחה");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "הניתוח נכשל"),
@@ -106,7 +102,7 @@ function ExamScannerPage() {
           subject: subject || result.subject || "",
           value: result.totalAwarded,
           max_value: result.totalMax,
-          date: today(),
+          date: isoOf(new Date()),
           notes: result.summary?.slice(0, 500) || "",
         },
       });

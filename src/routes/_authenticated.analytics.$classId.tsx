@@ -17,6 +17,7 @@ import {
 import { listGrades, listGradeWeights, upsertGradeWeight, deleteGradeWeight } from "@/lib/tracking.functions";
 import { listStudents } from "@/lib/students.functions";
 import { getClass } from "@/lib/classes.functions";
+import { ExamAnalysisCard } from "@/components/exam-analysis-card";
 import { weightedAverage, weightFor, MIN_WEIGHT, MAX_WEIGHT, DEFAULT_WEIGHT } from "@/lib/grade-weighting";
 
 export const Route = createFileRoute("/_authenticated/analytics/$classId")({
@@ -275,6 +276,8 @@ function AnalyticsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ExamAnalysisCard grades={grades} students={students} />
 
       <Card>
         <CardHeader><CardTitle className="text-base">סדר עדיפות למקצועות</CardTitle></CardHeader>

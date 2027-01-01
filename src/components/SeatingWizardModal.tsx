@@ -150,6 +150,9 @@ export function SeatingWizardModal({ classId, studentNameById }: Props) {
                   )}
                 </div>
                 <p className="text-muted-foreground">{result.reasoning}</p>
+                {result.satisfied.total > 0 && (
+                  <p className="font-medium">מתקיימים {result.satisfied.met} מתוך {result.satisfied.total} העדפות וקשרים שהגדרת</p>
+                )}
               </CardContent>
             </Card>
 
@@ -170,11 +173,22 @@ export function SeatingWizardModal({ classId, studentNameById }: Props) {
               </CardContent>
             </Card>
 
-            <div className="max-h-40 overflow-y-auto rounded-md border p-2 text-xs">
+            <div className="max-h-64 overflow-y-auto rounded-md border p-2 text-xs">
               {result.placements.map((p) => (
-                <div key={p.studentId} className="flex justify-between border-b py-1 last:border-0">
-                  <span>{studentNameById.get(p.studentId) ?? p.studentId}</span>
-                  <span className="text-muted-foreground">שורה {p.row + 1}, עמודה {p.col + 1}</span>
+                <div key={p.studentId} className="border-b py-1.5 last:border-0">
+                  <div className="flex justify-between">
+                    <span className="font-medium">{studentNameById.get(p.studentId) ?? p.studentId}</span>
+                    <span className="text-muted-foreground">שורה {p.row + 1}, עמודה {p.col + 1}</span>
+                  </div>
+                  {p.reasons.length > 0 && (
+                    <ul className="mt-0.5 space-y-0.5">
+                      {p.reasons.map((r, i) => (
+                        <li key={i} className={r.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-800 dark:text-amber-400"}>
+                          {r.ok ? "✓" : "לא מתקיים:"} {r.text}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>

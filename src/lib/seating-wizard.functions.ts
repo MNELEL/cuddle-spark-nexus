@@ -2,16 +2,18 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callLovableAI } from "./ai-gateway.server";
-import { smartAssign, type ScoringStudent, type ScoringRelation, type SeatPos } from "./seating-logic.ts";
+import { explainSeating, repairPlacements, smartAssign, type ScoringStudent, type ScoringRelation, type SeatPos, type SeatReason } from "./seating-logic";
 
 const ATTENTION_KEYWORDS = ["קשב", "ריכוז", "הפרעה", "תזוזה"];
 
-export type WizardPlacement = { studentId: string; row: number; col: number };
+export type WizardPlacement = { studentId: string; row: number; col: number; reasons: SeatReason[] };
 
 export type WizardResult = {
   placements: WizardPlacement[];
   reasoning: string;
   usedAI: boolean;
+  /** כמה מההעדפות והקשרים שהוגדרו מתקיימים בהצעה. */
+  satisfied: { met: number; total: number };
   classAnalysis: {
     strugglingCount: number;
     excellingCount: number;
@@ -124,7 +126,7 @@ export const runSeatingWizard = createServerFn({ method: "POST" })
     // 5. Deterministic fallback engine (always computed first as safety net)
     const scoringStudents: ScoringStudent[] = students.map((s) => ({
       id: s.id,
-      height: (s.height as "low" | "mid" | "high") ?? "mid",
+      height: balanceHeight ? ((s.height as "low" | "mid" | "high") ?? "mid") : "mid",
       row_pref: (s.row_pref as "front" | "mid" | "back" | "any") ?? "any",
       corner_pref: !!s.corner_pref,
       seat_row: s.seat_row,
@@ -137,19 +139,28 @@ export const runSeatingWizard = createServerFn({ method: "POST" })
       kind: r.kind as "friend" | "avoid" | "distance",
     }));
 
-    const fallbackAssign = (): WizardResult => {
-      const assign = smartAssign(scoringStudents, scoringRelations, rows, cols, hiddenSeats);
-      const placements: WizardPlacement[] = [];
-      for (const [studentId, pos] of assign) {
-        if (pos) placements.push({ studentId, row: pos.row, col: pos.col });
-      }
+    const nameById = new Map(students.map((s) => [s.id, s.name]));
+    const buildResult = (assign: Map<string, SeatPos | null>, reasoning: string, usedAI: boolean): WizardResult => {
+      const seated = scoringStudents.map((s) => {
+        if (!assign.has(s.id)) return s;
+        const seat = assign.get(s.id) ?? null;
+        return { ...s, seat_row: seat?.row ?? null, seat_col: seat?.col ?? null };
+      });
+      const why = explainSeating(seated, scoringRelations, rows, cols, (id) => nameById.get(id) ?? "", balanceHeight);
       return {
-        placements,
-        reasoning: "סודר באמצעות אלגוריתם מקומי (ללא AI) בשל עומס זמני על השירות.",
-        usedAI: false,
+        placements: [...assign].flatMap(([studentId, seat]) =>
+          seat ? [{ studentId, row: seat.row, col: seat.col, reasons: why.byStudent.get(studentId) ?? [] }] : []),
+        reasoning,
+        usedAI,
+        satisfied: { met: why.met, total: why.total },
         classAnalysis,
       };
     };
+    const fallbackAssign = (): WizardResult => buildResult(
+      smartAssign(scoringStudents, scoringRelations, rows, cols, hiddenSeats),
+      "סודר באמצעות אלגוריתם מקומי (ללא AI) בשל עומס זמני על השירות.",
+      false,
+    );
 
     // 6. Try AI placement
     const studentsForAI = students.map((s) => ({
@@ -212,35 +223,16 @@ export const runSeatingWizard = createServerFn({ method: "POST" })
         throw new Error("AI החזיר תוצאה ריקה");
       }
 
-      // Validate: every returned seat is in-bounds, not hidden, no duplicate seats, no duplicate students
-      const seenSeats = new Set<string>();
-      const seenStudents = new Set<string>();
-      const validIds = new Set(students.map((s) => s.id));
-      const placements: WizardPlacement[] = [];
-      for (const p of parsed.placements) {
-        if (!validIds.has(p.studentId)) continue;
-        if (seenStudents.has(p.studentId)) continue;
-        if (p.seatRow < 0 || p.seatRow >= rows || p.seatCol < 0 || p.seatCol >= cols) continue;
-        const seatKey = `${p.seatRow}:${p.seatCol}`;
-        if (hiddenSeats.has(seatKey)) continue;
-        if (seenSeats.has(seatKey)) continue;
-        seenSeats.add(seatKey);
-        seenStudents.add(p.studentId);
-        placements.push({ studentId: p.studentId, row: p.seatRow, col: p.seatCol });
-      }
-
+      const { assign, accepted } = repairPlacements(
+        scoringStudents, scoringRelations, rows, cols, hiddenSeats,
+        parsed.placements.map((p) => ({ studentId: p.studentId, row: p.seatRow, col: p.seatCol })),
+      );
       // If AI produced too few valid placements (missed most of the class), treat as failure
-      const movableCount = students.filter((s) => !s.seat_locked).length;
-      if (placements.length < Math.ceil(movableCount * 0.7)) {
+      if (accepted < Math.ceil(assign.size * 0.7)) {
         throw new Error("תוצאת AI לא תקינה מספיק — נופל לפתרון מקומי");
       }
 
-      return {
-        placements,
-        reasoning: (parsed.reasoning || "").slice(0, 1000),
-        usedAI: true,
-        classAnalysis,
-      };
+      return buildResult(assign, (parsed.reasoning || "").slice(0, 1000), true);
     } catch (e) {
       console.error("[seating wizard AI]", e);
       return fallbackAssign();
