@@ -86,6 +86,8 @@ export const upsertGrade = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
     id: z.string().uuid().optional(),
+    /** מזהה לציון חדש שנוצר במכשיר, כדי ששליחה חוזרת לא תיצור ציון כפול. */
+    client_id: z.string().uuid().optional(),
     class_id: z.string().uuid(),
     student_id: z.string().uuid(),
     subject: z.string().max(60).default(""),
@@ -94,14 +96,13 @@ export const upsertGrade = createServerFn({ method: "POST" })
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     notes: z.string().max(500).optional().default(""),
   }).parse(d))
-  .handler(async ({ data, context }) => {
-    if (data.id) {
-      const { id, ...rest } = data;
-      const { error } = await context.supabase.from("grades").update(rest).eq("id", id);
+  .handler(async ({ data: { id, client_id, ...row }, context }) => {
+    if (id) {
+      const { error } = await context.supabase.from("grades").update(row).eq("id", id);
       if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
     } else {
-      const { error } = await context.supabase.from("grades").insert(data);
-      if (error) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
+      const { error } = await context.supabase.from("grades").insert({ ...row, ...(client_id ? { id: client_id } : {}) });
+      if (error && !(client_id && error.code === "23505")) { console.error("[DB Error]", error); throw new Error("הפעולה נכשלה. נסה שוב."); }
     }
     return { ok: true };
   });

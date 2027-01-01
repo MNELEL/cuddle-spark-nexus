@@ -149,6 +149,16 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+/* גובה התפריט התחתון בטלפון. 0 בכל מסך שאין בו תפריט תחתון. */
+:root {
+  --app-nav-h: 0px;
+}
+@media (max-width: 767.98px) {
+  :root:has([data-app-shell]) {
+    --app-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

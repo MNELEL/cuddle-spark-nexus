@@ -377,6 +377,9 @@ async function assertStudentInClass(supabase: any, classId: string, studentId: s
   if (!data) throw new Error("התלמיד לא נמצא");
 }
 
+/** שליחה חוזרת של אותה רשומה (המזהה נוצר במכשיר) אחרי שהתשובה הקודמת אבדה בדרך. */
+const alreadySaved = (error: { code?: string }, id: string | undefined) => !!id && error.code === "23505";
+
 /** חוסר (כלי כתיבה, ספרים) או אירוע חריג לתלמיד ביום. */
 export const addDayEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -385,6 +388,7 @@ export const addDayEvent = createServerFn({ method: "POST" })
       .object({
         classId: z.string().uuid(),
         date: isoDate,
+        id: z.string().uuid().optional(),
         studentId: z.string().uuid(),
         kind: z.enum(["missing_writing", "missing_books", "exceptional"]),
         note: z.string().trim().max(500).default(""),
@@ -396,13 +400,14 @@ export const addDayEvent = createServerFn({ method: "POST" })
     await ownedClass(supabase, data.classId, context.userId);
     await assertStudentInClass(supabase, data.classId, data.studentId);
     const { error } = await supabase.from("daily_student_events").insert({
+      ...(data.id ? { id: data.id } : {}),
       class_id: data.classId,
       student_id: data.studentId,
       date: data.date,
       kind: data.kind,
       note: data.note,
     });
-    if (error) { console.error("[DB Error]", error); throw new Error("שמירת האירוע נכשלה."); }
+    if (error && !alreadySaved(error, data.id)) { console.error("[DB Error]", error); throw new Error("שמירת האירוע נכשלה."); }
     return { ok: true };
   });
 
@@ -429,6 +434,7 @@ export const addDayBonus = createServerFn({ method: "POST" })
       .object({
         classId: z.string().uuid(),
         date: isoDate,
+        id: z.string().uuid().optional(),
         studentId: z.string().uuid(),
         points: z.number().int().min(1).max(20).default(1),
         note: z.string().trim().max(300).default(""),
@@ -440,6 +446,7 @@ export const addDayBonus = createServerFn({ method: "POST" })
     await ownedClass(supabase, data.classId, context.userId);
     await assertStudentInClass(supabase, data.classId, data.studentId);
     const { error } = await supabase.from("behavior_points").insert({
+      ...(data.id ? { id: data.id } : {}),
       class_id: data.classId,
       student_id: data.studentId,
       category: "bonus",
@@ -447,7 +454,7 @@ export const addDayBonus = createServerFn({ method: "POST" })
       note: data.note,
       date: data.date,
     });
-    if (error) { console.error("[DB Error]", error); throw new Error("שמירת הבונוס נכשלה."); }
+    if (error && !alreadySaved(error, data.id)) { console.error("[DB Error]", error); throw new Error("שמירת הבונוס נכשלה."); }
     return { ok: true };
   });
 

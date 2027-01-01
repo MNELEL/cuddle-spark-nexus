@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Check, CheckCheck, ChevronLeft, ChevronRight, Flag, Minus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
 import { listStudents } from "@/lib/students.functions";
 import {
-  addDayBonus, addDayEvent, deleteDayBonus, deleteDayEvent,
-  deleteDaySlot, getDayData, moveDaySlot, saveDayAttendance, saveDayRatings, saveDaySlot,
+  deleteDayBonus, deleteDayEvent,
+  deleteDaySlot, getDayData, moveDaySlot, saveDaySlot,
   CRITERION_BEHAVIOR, CRITERION_LISTENING, CRITERION_PRAYER, CRITERION_READINESS, CRITERION_WORK, OVERALL_KEY,
   type DayCriterion, type DayData, type DayEventKind, type DaySlot,
 } from "@/lib/day-tracking.functions";
@@ -15,10 +15,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StudentFileSheet } from "@/components/student-file-sheet";
-import { formatStudentName } from "@/lib/student-name";
+import { orderedLabel, type OrderableStudent } from "@/lib/student-order";
+import { useStudentOrder } from "@/hooks/use-student-order";
+import { StudentOrderControl } from "@/components/student-order-control";
+import { useOfflineWrites } from "@/hooks/use-offline-writes";
+import { cancelQueued, newId, pendingAttendance, pendingFor, type QueuePayloads } from "@/lib/offline-queue";
 import { useNameFormat } from "@/hooks/use-name-format";
 
-type Student = { id: string; name: string; first_name?: string | null; last_name?: string | null; sort_order?: number | null };
+type Student = OrderableStudent;
 
 // דירוג של תלמיד בשעה אחת: מפתח קריטריון ← 1 חלש, 2 בינוני, 3 טוב
 type Rating = Record<string, number>;
@@ -88,8 +92,7 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
   const qc = useQueryClient();
   const listS = useServerFn(listStudents);
   const dayFn = useServerFn(getDayData);
-  const saveRatingsFn = useServerFn(saveDayRatings);
-  const saveAttFn = useServerFn(saveDayAttendance);
+  const { pending, submit } = useOfflineWrites();
 
   // התאריך נקבע אחרי הטעינה, כדי שהשרת והדפדפן לא יחלקו על היום הנוכחי.
   const [date, setDate] = useState<string | null>(null);
@@ -100,19 +103,9 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
     queryFn: () => listS({ data: { classId } }),
   }) as { data: Student[] };
   const [nameFormat] = useNameFormat();
-  // אותו סדר ידני שנקבע ברשימת התלמידים (אם נקבע), אחרת לפי שם
-  const students = useMemo(() => {
-    const rows = [...studentsRaw];
-    if (!rows.some((s) => s.sort_order != null)) return rows;
-    return rows.sort((a, b) => {
-      const oa = a.sort_order ?? null;
-      const ob = b.sort_order ?? null;
-      if (oa == null && ob == null) return a.name.localeCompare(b.name, "he");
-      if (oa == null) return 1;
-      if (ob == null) return -1;
-      return oa - ob;
-    });
-  }, [studentsRaw]);
+  const order = useStudentOrder(studentsRaw);
+  const students = order.ordered;
+  const labelOf = (s: Student) => orderedLabel(s, order.by, nameFormat);
   const { data: day, isLoading: dayLoading } = useQuery({
     queryKey: ["day", classId, date],
     enabled: !!date,
@@ -133,20 +126,28 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
   const saved = useMemo(() => {
     const m = new Map<string, Rating>();
     for (const r of day?.ratings ?? []) m.set(`${r.student_id}|${r.slot_id}`, r.scores);
+    // מה שכבר נשמר במכשיר ומחכה לחיבור
+    for (const p of pendingFor(pending, "ratings", classId, date)) {
+      for (const r of p.rows) m.set(`${r.studentId}|${r.slotId}`, r.scores);
+    }
     return m;
-  }, [day]);
-  const savedSlotIds = useMemo(() => new Set((day?.ratings ?? []).map((r) => r.slot_id)), [day]);
+  }, [day, pending, classId, date]);
+  const savedSlotIds = useMemo(() => new Set([...saved.keys()].map((k) => k.split("|")[1]!)), [saved]);
   const attSaved = useMemo(() => {
     const m = new Map<string, string>();
     for (const a of day?.attendance ?? []) m.set(a.student_id, a.status);
+    for (const [id, status] of pendingAttendance(pending, classId, date)) m.set(id, status);
     return m;
-  }, [day]);
+  }, [day, pending, classId, date]);
   const countByStudent = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of day?.events ?? []) m.set(e.student_id, (m.get(e.student_id) ?? 0) + 1);
     for (const b of day?.bonuses ?? []) m.set(b.student_id, (m.get(b.student_id) ?? 0) + 1);
+    for (const p of [...pendingFor(pending, "event", classId, date), ...pendingFor(pending, "bonus", classId, date)]) {
+      m.set(p.studentId, (m.get(p.studentId) ?? 0) + 1);
+    }
     return m;
-  }, [day]);
+  }, [day, pending, classId, date]);
 
   const statusOf = (id: string) => attDraft[id] ?? attSaved.get(id) ?? "present";
   const isAway = (id: string) => statusOf(id) === "absent" || statusOf(id) === "excused";
@@ -189,13 +190,15 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
   };
 
   const saveM = useMutation({
+    networkMode: "always", // בלי חיבור השמירה נכנסת לתור במכשיר
     mutationFn: async () => {
-      if (!date) return;
+      if (!date) return { queued: false };
+      let queued = false;
       const attRows = Object.entries(attDraft).map(([studentId, status]) => ({
         studentId,
         status: status as "present" | "absent" | "late" | "excused",
       }));
-      if (attRows.length) await saveAttFn({ data: { classId, date, rows: attRows } });
+      if (attRows.length) queued = (await submit("attendance", { classId, date, rows: attRows })).queued;
       const rows: { studentId: string; slotId: string; scores: Rating }[] = [];
       for (const sid of touched) {
         const slot = ratedSlots.find((x) => x.id === sid);
@@ -205,14 +208,14 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
           rows.push({ studentId: s.id, slotId: sid, scores: ratingOf(s.id, slot) });
         }
       }
-      if (rows.length) await saveRatingsFn({ data: { classId, date, rows } });
+      if (rows.length) queued = (await submit("ratings", { classId, date, rows })).queued || queued;
+      return { queued };
     },
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["day", classId, date] });
-      // הנוכחות משותפת למסכי הציונים, הדוחות והתובנות
-      qc.invalidateQueries({ queryKey: ["score-inputs", classId] });
+    onSuccess: ({ queued }) => {
+      void qc.invalidateQueries({ queryKey: ["day", classId, date] });
       setDraft({}); setTouched([]); setAttDraft({});
-      toast.success("נשמר");
+      if (queued) toast.info("אין חיבור. נשמר במכשיר ויישלח כשהחיבור יחזור");
+      else toast.success("נשמר");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "השמירה נכשלה"),
   });
@@ -233,7 +236,7 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
     const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const sym: Record<number, string> = { 3: "✓", 2: "~", 1: "✗" };
     const attText: Record<string, string> = { present: "נוכח", absent: "חסר", late: "איחר", excused: "מוצדק" };
-    const nameOf = (id: string) => { const s = students.find((x) => x.id === id); return s ? formatStudentName(s, nameFormat) : ""; };
+    const nameOf = (id: string) => { const s = students.find((x) => x.id === id); return s ? labelOf(s) : ""; };
     const head1 = ratedSlots.map((s) => `<th colspan="${colsOf(s).length}">${esc(s.label)}</th>`).join("");
     const head2 = ratedSlots.map((s) => colsOf(s).map((c) => `<th class="sub">${s.criteria.length ? esc(abbr(c)) : ""}</th>`).join("")).join("");
     const rows = students.map((s) => {
@@ -242,7 +245,7 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
         return colsOf(sl).map((c) => `<td class="c l${r[c.key] ?? 3}">${sym[r[c.key] ?? 3]}</td>`).join("");
       }).join("");
       const n = countByStudent.get(s.id) ?? 0;
-      return `<tr class="${isAway(s.id) ? "away" : ""}"><th class="name">${esc(formatStudentName(s, nameFormat))}</th><td class="c">${esc(attText[statusOf(s.id)] ?? "")}</td><td class="c">${n || ""}</td>${cells}</tr>`;
+      return `<tr class="${isAway(s.id) ? "away" : ""}"><th class="name">${esc(labelOf(s))}</th><td class="c">${esc(attText[statusOf(s.id)] ?? "")}</td><td class="c">${n || ""}</td>${cells}</tr>`;
     }).join("");
     const legendMap = new Map<string, string>();
     for (const sl of ratedSlots) for (const c of sl.criteria) legendMap.set(abbr(c), c.label);
@@ -323,6 +326,8 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
             <Button size="sm" variant="outline" onClick={allPresent} disabled={!students.length}>כולם נוכחים</Button>
           </div>
         </div>
+
+        {students.length > 1 && <StudentOrderControl order={order} />}
 
         {dayLoading && <p className="text-sm text-muted-foreground">טוען...</p>}
         {day?.closure && (
@@ -412,7 +417,7 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
                             aria-label={`פתח תיק תלמיד: ${s.name}`}
                             className="text-start hover:underline focus-visible:underline"
                           >
-                            {formatStudentName(s, nameFormat)}
+                            {labelOf(s)}
                           </button>
                         </th>
                         <td className="border-b border-l p-0.5">
@@ -474,8 +479,7 @@ export function DayTrackingPanel({ classId }: { classId: string }) {
 
       {/* פס שמירה */}
       <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur print:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="fixed inset-x-0 bottom-[var(--app-nav-h)] z-40 border-t bg-card/95 backdrop-blur print:hidden"
       >
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 p-3">
           <span className="text-sm text-muted-foreground" aria-live="polite">
@@ -739,30 +743,46 @@ function StudentEventsDialog({ classId, date, student, day, onClose }: {
   classId: string; date: string; student: Student; day: DayData; onClose: () => void;
 }) {
   const qc = useQueryClient();
-  const addEventFn = useServerFn(addDayEvent);
+  const { pending, submit } = useOfflineWrites();
   const delEventFn = useServerFn(deleteDayEvent);
-  const addBonusFn = useServerFn(addDayBonus);
   const delBonusFn = useServerFn(deleteDayBonus);
 
   const [exNote, setExNote] = useState("");
   const [bonusNote, setBonusNote] = useState("");
   const [points, setPoints] = useState(1);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["day", classId, date] });
+  const refreshSoon = () => { void qc.invalidateQueries({ queryKey: ["day", classId, date] }); };
   const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : "שגיאה");
-  const addEventM = useMutation({ mutationFn: addEventFn, onSuccess: refresh, onError });
-  const delEventM = useMutation({ mutationFn: delEventFn, onSuccess: refresh, onError });
-  const addBonusM = useMutation({ mutationFn: addBonusFn, onSuccess: refresh, onError });
-  const delBonusM = useMutation({ mutationFn: delBonusFn, onSuccess: refresh, onError });
+  // הוספה עוברת דרך התור במכשיר. מחיקה של מה שעוד לא נשלח פשוט מוציאה אותו מהתור.
+  const addEventM = useMutation({
+    networkMode: "always", onSuccess: refreshSoon, onError,
+    mutationFn: (v: Pick<QueuePayloads["event"], "kind" | "note">) =>
+      submit("event", { id: newId(), classId, date, studentId: student.id, ...v }),
+  });
+  const addBonusM = useMutation({
+    networkMode: "always", onSuccess: refreshSoon, onError,
+    mutationFn: (v: Pick<QueuePayloads["bonus"], "points" | "note">) =>
+      submit("bonus", { id: newId(), classId, date, studentId: student.id, ...v }),
+  });
+  const delEventM = useMutation({
+    networkMode: "always", onSuccess: refreshSoon, onError,
+    mutationFn: async (id: string) => { if (!cancelQueued(id)) await delEventFn({ data: { classId, id } }); },
+  });
+  const delBonusM = useMutation({
+    networkMode: "always", onSuccess: refreshSoon, onError,
+    mutationFn: async (id: string) => { if (!cancelQueued(id)) await delBonusFn({ data: { classId, id } }); },
+  });
 
-  const events = day.events.filter((e) => e.student_id === student.id);
-  const bonuses = day.bonuses.filter((b) => b.student_id === student.id);
+  const events = [...day.events, ...pendingFor(pending, "event", classId, date).map((e) => ({ ...e, student_id: e.studentId }))]
+    .filter((e) => e.student_id === student.id);
+  const bonuses = [...day.bonuses, ...pendingFor(pending, "bonus", classId, date).map((b) => ({ ...b, student_id: b.studentId }))]
+    .filter((b) => b.student_id === student.id);
   const busy = addEventM.isPending || delEventM.isPending || addBonusM.isPending || delBonusM.isPending;
 
   const toggleMissing = (kind: "missing_writing" | "missing_books") => {
     const existing = events.find((e) => e.kind === kind);
-    if (existing) delEventM.mutate({ data: { classId, id: existing.id } });
-    else addEventM.mutate({ data: { classId, date, studentId: student.id, kind, note: "" } });
+    if (existing) delEventM.mutate(existing.id);
+    else addEventM.mutate({ kind, note: "" });
   };
 
   return (
@@ -794,7 +814,7 @@ function StudentEventsDialog({ classId, date, student, day, onClose }: {
             <Button
               type="button" disabled={busy || !exNote.trim()}
               onClick={() => {
-                addEventM.mutate({ data: { classId, date, studentId: student.id, kind: "exceptional", note: exNote.trim() } });
+                addEventM.mutate({ kind: "exceptional", note: exNote.trim() });
                 setExNote("");
               }}
             >
@@ -805,7 +825,7 @@ function StudentEventsDialog({ classId, date, student, day, onClose }: {
             {events.filter((e) => e.kind === "exceptional").map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm">
                 <span>{e.note}</span>
-                <Button type="button" variant="ghost" size="icon" aria-label="מחק אירוע" disabled={busy} onClick={() => delEventM.mutate({ data: { classId, id: e.id } })}>
+                <Button type="button" variant="ghost" size="icon" aria-label="מחק אירוע" disabled={busy} onClick={() => delEventM.mutate(e.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>
@@ -828,7 +848,7 @@ function StudentEventsDialog({ classId, date, student, day, onClose }: {
             <Button
               type="button" disabled={busy}
               onClick={() => {
-                addBonusM.mutate({ data: { classId, date, studentId: student.id, points, note: bonusNote.trim() } });
+                addBonusM.mutate({ points, note: bonusNote.trim() });
                 setBonusNote("");
               }}
             >
@@ -839,7 +859,7 @@ function StudentEventsDialog({ classId, date, student, day, onClose }: {
             {bonuses.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm">
                 <span>{b.points} נקודות{b.note ? ` · ${b.note}` : ""}</span>
-                <Button type="button" variant="ghost" size="icon" aria-label="מחק בונוס" disabled={busy} onClick={() => delBonusM.mutate({ data: { classId, id: b.id } })}>
+                <Button type="button" variant="ghost" size="icon" aria-label="מחק בונוס" disabled={busy} onClick={() => delBonusM.mutate(b.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>

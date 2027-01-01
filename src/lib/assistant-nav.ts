@@ -17,6 +17,7 @@ export const NAV_TARGETS: NavTarget[] = [
   { key: "daily_summary", label: "סיכום יומי", path: (id) => `/daily/${id}`, about: "סיכום יום ללימודים להדפסה ולהורים" },
   { key: "reports", label: "דוחות כיתה", path: (id) => `/reports/${id}`, about: "דוח תלמידים לטווח תאריכים" },
   { key: "classes", label: "כל הכיתות", path: () => "/classes", about: "רשימת הכיתות" },
+  { key: "today", label: "היום", path: () => "/today", about: "נוכחות מהירה ונקודות להיום, תאריך עברי והצלצול הבא" },
   { key: "school", label: "בית הספר", path: () => "/school", about: "דף הבית של המוסד, כיתות ומלמדים" },
   { key: "institution", label: "דשבורד המוסד", path: () => "/institution", about: "למנהלים: כיתות, מלמדים, פגישות, לוח שנה, צוות" },
   { key: "toolkit", label: "ארגז כלים", path: () => "/toolkit", about: "כלי עזר כלליים" },

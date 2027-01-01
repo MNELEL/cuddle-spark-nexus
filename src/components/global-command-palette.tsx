@@ -8,7 +8,7 @@ import {
 import {
   Wrench, Music, Sparkles, BellRing, LineChart, Palette, BookOpen, School,
   ScanText, TrendingUp, ClipboardList, Library, User, Users, Calendar,
-  Award, FileText, Wand2, Trophy, Dices, Globe2, MessageSquare, Settings,
+  Award, FileText, Wand2, Trophy, Dices, Globe2, MessageSquare, Settings, Sun,
 } from "lucide-react";
 import { listClasses } from "@/lib/classes.functions";
 import { listStudents } from "@/lib/students.functions";
@@ -23,6 +23,7 @@ export function openCommandPalette() {
 type NavItem = { label: string; to: string; icon: React.ComponentType<{ className?: string }>; keywords?: string };
 
 const GLOBAL_ITEMS: NavItem[] = [
+  { label: "היום", to: "/today", icon: Sun, keywords: "today attendance נוכחות נקודות" },
   { label: "כיתות", to: "/classes", icon: School, keywords: "class classes" },
   { label: "ארגז כלים", to: "/toolkit", icon: Wrench, keywords: "tools timer" },
   { label: "לוח צלילים", to: "/sound-board", icon: Music, keywords: "sound" },

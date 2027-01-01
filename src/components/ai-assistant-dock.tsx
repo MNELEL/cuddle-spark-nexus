@@ -1,3 +1,5 @@
+import { useRouterState } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
 import { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -141,6 +143,7 @@ function readableParams(a: AssistantAction): string {
 }
 
 export function AiAssistantDock({ classId }: { classId: string }) {
+  const onToday = useRouterState({ select: (r) => r.location.pathname === "/today" });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
@@ -279,7 +282,11 @@ export function AiAssistantDock({ classId }: { classId: string }) {
       <DialogTrigger asChild>
         <Button
           size="lg"
-          className="fixed bottom-20 start-6 z-40 md:bottom-6 h-14 w-14 rounded-full shadow-lg p-0 bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
+          className={cn(
+            "fixed bottom-[calc(var(--app-nav-h)+5rem)] start-6 z-40 h-14 w-14 rounded-full shadow-lg p-0 bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 md:bottom-6",
+            // בטלפון הכפתור מסתיר שמות ברשימת "היום"
+            onToday && "hidden md:inline-flex",
+          )}
           title="עוזר הרב"
           aria-label="עוזר הרב — פתח מסייע AI"
         >
