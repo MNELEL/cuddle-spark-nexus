@@ -311,7 +311,7 @@ function DisplayMode() {
 
       {/* HUD — presentation control bar */}
       {is3D && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 print:hidden animate-fade-in">
+        <div className="fixed bottom-[calc(var(--app-nav-h)+1rem)] left-1/2 -translate-x-1/2 z-50 print:hidden animate-fade-in">
           <div className={`rounded-2xl border border-amber/30 ${lowPower ? "bg-card" : "bg-card/95 backdrop-blur-md"} shadow-2xl px-3 py-2 md:px-4 md:py-3 flex flex-wrap items-center gap-2 md:gap-3`}>
             <Button size="sm" variant={showLabels ? "default" : "outline"} onClick={() => setShowLabels((v) => !v)}>
               <Hash className="ms-1 h-4 w-4" /> מספרים

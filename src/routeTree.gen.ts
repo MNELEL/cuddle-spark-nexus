@@ -47,6 +47,7 @@ import { Route as AuthenticatedSoundBoardRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSoundTestRouteImport } from './routes/_authenticated.sound-test'
 import { Route as AuthenticatedSugyaGeneratorRouteImport } from './routes/_authenticated.sugya-generator'
 import { Route as AuthenticatedTeacherAdvisorRouteImport } from './routes/_authenticated.teacher-advisor'
+import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated.today'
 import { Route as AuthenticatedToolkitRouteImport } from './routes/_authenticated.toolkit'
 import { Route as AuthenticatedUserManagementRouteImport } from './routes/_authenticated.user-management'
 import { Route as AuthenticatedWeeklySheetRouteImport } from './routes/_authenticated.weekly-sheet'
@@ -309,6 +310,11 @@ const AuthenticatedTeacherAdvisorRoute =
     path: '/teacher-advisor',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedTodayRoute = AuthenticatedTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedToolkitRoute = AuthenticatedToolkitRouteImport.update({
   id: '/toolkit',
   path: '/toolkit',
@@ -697,6 +703,7 @@ export interface FileRoutesByFullPath {
   '/sound-test': typeof AuthenticatedSoundTestRoute
   '/sugya-generator': typeof AuthenticatedSugyaGeneratorRoute
   '/teacher-advisor': typeof AuthenticatedTeacherAdvisorRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/toolkit': typeof AuthenticatedToolkitRoute
   '/user-management': typeof AuthenticatedUserManagementRoute
   '/weekly-sheet': typeof AuthenticatedWeeklySheetRoute
@@ -793,6 +800,7 @@ export interface FileRoutesByTo {
   '/sound-test': typeof AuthenticatedSoundTestRoute
   '/sugya-generator': typeof AuthenticatedSugyaGeneratorRoute
   '/teacher-advisor': typeof AuthenticatedTeacherAdvisorRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/toolkit': typeof AuthenticatedToolkitRoute
   '/user-management': typeof AuthenticatedUserManagementRoute
   '/weekly-sheet': typeof AuthenticatedWeeklySheetRoute
@@ -894,6 +902,7 @@ export interface FileRoutesById {
   '/_authenticated/sound-test': typeof AuthenticatedSoundTestRoute
   '/_authenticated/sugya-generator': typeof AuthenticatedSugyaGeneratorRoute
   '/_authenticated/teacher-advisor': typeof AuthenticatedTeacherAdvisorRoute
+  '/_authenticated/today': typeof AuthenticatedTodayRoute
   '/_authenticated/toolkit': typeof AuthenticatedToolkitRoute
   '/_authenticated/user-management': typeof AuthenticatedUserManagementRoute
   '/_authenticated/weekly-sheet': typeof AuthenticatedWeeklySheetRoute
@@ -996,6 +1005,7 @@ export interface FileRouteTypes {
     | '/sound-test'
     | '/sugya-generator'
     | '/teacher-advisor'
+    | '/today'
     | '/toolkit'
     | '/user-management'
     | '/weekly-sheet'
@@ -1092,6 +1102,7 @@ export interface FileRouteTypes {
     | '/sound-test'
     | '/sugya-generator'
     | '/teacher-advisor'
+    | '/today'
     | '/toolkit'
     | '/user-management'
     | '/weekly-sheet'
@@ -1192,6 +1203,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sound-test'
     | '/_authenticated/sugya-generator'
     | '/_authenticated/teacher-advisor'
+    | '/_authenticated/today'
     | '/_authenticated/toolkit'
     | '/_authenticated/user-management'
     | '/_authenticated/weekly-sheet'
@@ -1545,6 +1557,13 @@ declare module '@tanstack/react-router' {
       path: '/teacher-advisor'
       fullPath: '/teacher-advisor'
       preLoaderRoute: typeof AuthenticatedTeacherAdvisorRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/today': {
+      id: '/_authenticated/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AuthenticatedTodayRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/toolkit': {
@@ -2013,6 +2032,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSoundTestRoute: typeof AuthenticatedSoundTestRoute
   AuthenticatedSugyaGeneratorRoute: typeof AuthenticatedSugyaGeneratorRoute
   AuthenticatedTeacherAdvisorRoute: typeof AuthenticatedTeacherAdvisorRoute
+  AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
   AuthenticatedToolkitRoute: typeof AuthenticatedToolkitRoute
   AuthenticatedUserManagementRoute: typeof AuthenticatedUserManagementRoute
   AuthenticatedWeeklySheetRoute: typeof AuthenticatedWeeklySheetRoute
@@ -2070,6 +2090,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSoundTestRoute: AuthenticatedSoundTestRoute,
   AuthenticatedSugyaGeneratorRoute: AuthenticatedSugyaGeneratorRoute,
   AuthenticatedTeacherAdvisorRoute: AuthenticatedTeacherAdvisorRoute,
+  AuthenticatedTodayRoute: AuthenticatedTodayRoute,
   AuthenticatedToolkitRoute: AuthenticatedToolkitRoute,
   AuthenticatedUserManagementRoute: AuthenticatedUserManagementRoute,
   AuthenticatedWeeklySheetRoute: AuthenticatedWeeklySheetRoute,

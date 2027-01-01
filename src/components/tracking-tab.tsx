@@ -19,13 +19,20 @@ import {
 import { toast } from "sonner";
 import { listStudents } from "@/lib/students.functions";
 import {
-  listAttendanceByDate, upsertAttendance, bulkMarkAttendance,
+  listAttendanceByDate,
   listGrades, upsertGrade, deleteGrade,
 } from "@/lib/tracking.functions";
 import { KODESH_SUBJECTS } from "@/lib/kodesh-subjects";
 import { GradeAiImport } from "@/components/grade-ai-import";
+import { isoDate } from "@/lib/schedule-view";
+import { orderedLabel, type OrderableStudent } from "@/lib/student-order";
+import { newId, pendingAttendance } from "@/lib/offline-queue";
+import { useStudentOrder } from "@/hooks/use-student-order";
+import { useNameFormat } from "@/hooks/use-name-format";
+import { useOfflineWrites } from "@/hooks/use-offline-writes";
+import { StudentOrderControl } from "@/components/student-order-control";
 
-type Student = { id: string; name: string };
+type Student = OrderableStudent;
 type Status = "present" | "absent" | "late" | "excused";
 
 const STATUS_META: Record<Status, { label: string; icon: typeof CheckCircle2; color: string; bg: string }> = {
@@ -35,7 +42,8 @@ const STATUS_META: Record<Status, { label: string; icon: typeof CheckCircle2; co
   excused: { label: "מאושר", icon: FileCheck,   color: "text-blue-600",    bg: "bg-blue-500/15" },
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+// לפי השעון המקומי: בשעות הלילה התאריך ב-UTC הוא עדיין של אתמול.
+const today = () => isoDate(new Date());
 
 export function TrackingTab({ classId }: { classId: string }) {
   return (
@@ -57,11 +65,9 @@ export function TrackingTab({ classId }: { classId: string }) {
 /* ---------------- Attendance ---------------- */
 
 function AttendancePanel({ classId }: { classId: string }) {
-  const qc = useQueryClient();
   const listS = useServerFn(listStudents);
   const listA = useServerFn(listAttendanceByDate);
-  const upsert = useServerFn(upsertAttendance);
-  const bulk = useServerFn(bulkMarkAttendance);
+  const { pending, submit } = useOfflineWrites();
 
   const [date, setDate] = useState<string>(today());
 
@@ -75,31 +81,27 @@ function AttendancePanel({ classId }: { classId: string }) {
   });
 
   const byStudent = useMemo(() => {
-    const m = new Map<string, { status: Status; notes: string | null }>();
-    for (const r of rows as Array<{ student_id: string; status: Status; notes: string | null }>) {
-      m.set(r.student_id, { status: r.status, notes: r.notes });
-    }
+    const m = new Map<string, Status>();
+    for (const r of rows as Array<{ student_id: string; status: Status }>) m.set(r.student_id, r.status);
+    for (const [id, status] of pendingAttendance(pending, classId, date)) m.set(id, status);
     return m;
-  }, [rows]);
+  }, [rows, pending, classId, date]);
+
+  const order = useStudentOrder(students);
+  const [nameFormat] = useNameFormat();
 
   const mark = useMutation({
-    mutationFn: (v: { student_id: string; status: Status; notes?: string }) =>
-      upsert({ data: { class_id: classId, date, ...v } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["attendance", classId, date] }),
+    networkMode: "always", // בלי חיבור הסימון נכנס לתור במכשיר
+    mutationFn: ({ ids, status }: { ids: string[]; status: Status }) =>
+      submit("attendance", { classId, date, rows: ids.map((studentId) => ({ studentId, status })) }),
     onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
   });
-
-  const bulkM = useMutation({
-    mutationFn: (status: Status) => bulk({ data: { class_id: classId, date, status } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance", classId, date] }); toast.success("עודכן"); },
-  });
+  const markAll = (status: Status) => mark.mutate({ ids: students.map((s) => s.id), status });
 
   const counts = useMemo(() => {
     const c = { present: 0, absent: 0, late: 0, excused: 0, unmarked: 0 };
     for (const s of students) {
-      const r = byStudent.get(s.id);
-      if (!r) c.unmarked++;
-      else c[r.status]++;
+      c[byStudent.get(s.id) ?? "unmarked"]++;
     }
     return c;
   }, [students, byStudent]);
@@ -113,8 +115,8 @@ function AttendancePanel({ classId }: { classId: string }) {
             <HebrewDateInput compact value={date} onChange={(v) => setDate(v)} />
           </div>
           <div className="flex flex-wrap gap-1">
-            <Button size="sm" variant="outline" onClick={() => bulkM.mutate("present")}>סמן הכל נוכח</Button>
-            <Button size="sm" variant="outline" onClick={() => bulkM.mutate("absent")}>סמן הכל נעדר</Button>
+            <Button size="sm" variant="outline" disabled={!students.length} onClick={() => markAll("present")}>סמן הכל נוכח</Button>
+            <Button size="sm" variant="outline" disabled={!students.length} onClick={() => markAll("absent")}>סמן הכל נעדר</Button>
           </div>
         </CardContent>
       </Card>
@@ -128,26 +130,28 @@ function AttendancePanel({ classId }: { classId: string }) {
         {counts.unmarked > 0 && <Badge variant="outline">לא סומן: {counts.unmarked}</Badge>}
       </div>
 
+      {students.length > 1 && <StudentOrderControl order={order} />}
+
       {students.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-muted-foreground">אין תלמידים בכיתה.</CardContent></Card>
       ) : (
         <div className="grid gap-2">
-          {students.map((s) => {
+          {order.ordered.map((s) => {
             const cur = byStudent.get(s.id);
             return (
               <Card key={s.id}>
                 <CardContent className="flex items-center justify-between gap-2 py-2">
-                  <div className="font-medium">{s.name}</div>
+                  <div className="font-medium">{orderedLabel(s, order.by, nameFormat)}</div>
                   <div className="flex gap-1">
                     {(["present","absent","late","excused"] as Status[]).map((st) => {
                       const meta = STATUS_META[st];
                       const Icon = meta.icon;
-                      const active = cur?.status === st;
+                      const active = cur === st;
                       return (
                         <Button key={st} size="sm" variant={active ? "default" : "ghost"}
                           className={active ? "" : meta.color}
-                          onClick={() => mark.mutate({ student_id: s.id, status: st })}
-                          title={meta.label}>
+                          onClick={() => mark.mutate({ ids: [s.id], status: st })}
+                          aria-pressed={active} aria-label={`${s.name}: ${meta.label}`} title={meta.label}>
                           <Icon className="h-4 w-4" />
                         </Button>
                       );
@@ -308,14 +312,23 @@ function GradeDialog({
   const [date, setDate] = useState(editing?.date ?? today());
   const [notes, setNotes] = useState(editing?.notes ?? "");
 
+  const { submit } = useOfflineWrites();
   const m = useMutation({
-    mutationFn: () => upsert({ data: {
-      id: editing?.id, class_id: classId, student_id: studentId,
-      subject, value: Number(value), max_value: Number(maxValue) || 100, date, notes,
-    }}),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["grades", classId] });
-      toast.success(editing ? "עודכן" : "נשמר");
+    networkMode: "always",
+    mutationFn: async () => {
+      const grade = {
+        class_id: classId, student_id: studentId,
+        subject, value: Number(value), max_value: Number(maxValue) || 100, date, notes,
+      };
+      // רק ציון חדש נשמר בלי חיבור. עריכה דורשת את הגרסה העדכנית מהשרת.
+      if (!editing) return submit("grade", { client_id: newId(), ...grade });
+      await upsert({ data: { id: editing.id, ...grade } });
+      return { queued: false };
+    },
+    onSuccess: ({ queued }) => {
+      void qc.invalidateQueries({ queryKey: ["grades", classId] });
+      if (queued) toast.info("אין חיבור. הציון נשמר במכשיר ויישלח כשהחיבור יחזור");
+      else toast.success(editing ? "עודכן" : "נשמר");
       onClose();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),

@@ -100,6 +100,8 @@ export const TOOLS: ToolEntry[] = [
 
 /** Routes reachable from the app without a toolkit card (nav, class screens, details). */
 export const NAV_EXEMPT_ROUTES = [
+  // נפתח מהתפריט התחתון, מהתפריט העליון וממפת המערכת
+  "/today",
   "/toolkit",
   "/settings/$",
   "/classes",
