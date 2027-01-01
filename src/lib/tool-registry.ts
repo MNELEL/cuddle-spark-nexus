@@ -79,6 +79,7 @@ export const TOOLS: ToolEntry[] = [
   { to: "/contact-sheet", section: "docs", requires: "any", icon: "Contact", label: "דף קשר", desc: "אנשי קשר, צוות וספקים — עם תבנית מוכנה והפקה ל-PDF" },
   { to: "/weekly-sheet", section: "docs", requires: "any", icon: "Mail", label: "דף קשר שבועי להורים", desc: "הספק החומר לפי מקצועות, מבחנים והודעות — שער, עמוד הספק ודף חתימת הורים" },
   { to: "/ingest", section: "docs", requires: "any", icon: "FileText", label: "העלאה חכמה", desc: "העלאת קבצים ושיבוץ אוטומטי של הנתונים" },
+  { to: "/import-class-flow", section: "docs", requires: "any", icon: "FileText", label: "ייבוא מ-Class-Flow", desc: "העברת תלמידים, נוכחות, ציונים וספרייה מקובץ גיבוי" },
   { to: "/onboarding", section: "docs", requires: "any", icon: "Sparkles", label: "המדריך החכם", desc: "שישה שלבים מהקמת הכיתה ועד הדוח הראשון להורים" },
   { to: "/certificates/$classId", section: "docs", requires: "classes", classScoped: true, icon: "Award", label: "תעודות", desc: "הפקת תעודות עם התבנית והלוגו של המוסד" },
   { to: "/daily/$classId", section: "docs", requires: "classes", classScoped: true, icon: "FileText", label: "סיכום יומי", desc: "דוח יומי להדפסה ולשליחה" },

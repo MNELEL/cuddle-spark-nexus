@@ -31,6 +31,7 @@ const GLOBAL_ITEMS: NavItem[] = [
   { label: "תובנות מורה", to: "/insights", icon: LineChart, keywords: "insights analytics" },
   { label: "בנק שאלות", to: "/questions", icon: ClipboardList, keywords: "questions" },
   { label: "העלאה חכמה", to: "/ingest", icon: Sparkles, keywords: "ingest ai" },
+  { label: "ייבוא מ-Class-Flow", to: "/import-class-flow", icon: Sparkles, keywords: "import class flow base44 גיבוי" },
   { label: "לוח פעמונים", to: "/bell-schedule", icon: BellRing, keywords: "bell" },
   { label: "מיתוג מוסד", to: "/settings/brand", icon: Palette, keywords: "brand settings" },
   { label: "הגדרות", to: "/settings", icon: Settings, keywords: "settings security reminders pin" },

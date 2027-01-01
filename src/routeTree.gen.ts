@@ -33,6 +33,7 @@ import { Route as AuthenticatedContactSheetRouteImport } from './routes/_authent
 import { Route as AuthenticatedDailyInsightsRouteImport } from './routes/_authenticated.daily-insights'
 import { Route as AuthenticatedExamRubricRouteImport } from './routes/_authenticated.exam-rubric'
 import { Route as AuthenticatedHebrewCalendarRouteImport } from './routes/_authenticated.hebrew-calendar'
+import { Route as AuthenticatedImportClassFlowRouteImport } from './routes/_authenticated.import-class-flow'
 import { Route as AuthenticatedIngestRouteImport } from './routes/_authenticated.ingest'
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated.insights'
 import { Route as AuthenticatedInstitutionRouteImport } from './routes/_authenticated.institution'
@@ -235,6 +236,12 @@ const AuthenticatedHebrewCalendarRoute =
   AuthenticatedHebrewCalendarRouteImport.update({
     id: '/hebrew-calendar',
     path: '/hebrew-calendar',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedImportClassFlowRoute =
+  AuthenticatedImportClassFlowRouteImport.update({
+    id: '/import-class-flow',
+    path: '/import-class-flow',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedIngestRoute = AuthenticatedIngestRouteImport.update({
@@ -703,6 +710,7 @@ export interface FileRoutesByFullPath {
   '/daily-insights': typeof AuthenticatedDailyInsightsRoute
   '/exam-rubric': typeof AuthenticatedExamRubricRoute
   '/hebrew-calendar': typeof AuthenticatedHebrewCalendarRoute
+  '/import-class-flow': typeof AuthenticatedImportClassFlowRoute
   '/ingest': typeof AuthenticatedIngestRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/institution': typeof AuthenticatedInstitutionRoute
@@ -802,6 +810,7 @@ export interface FileRoutesByTo {
   '/daily-insights': typeof AuthenticatedDailyInsightsRoute
   '/exam-rubric': typeof AuthenticatedExamRubricRoute
   '/hebrew-calendar': typeof AuthenticatedHebrewCalendarRoute
+  '/import-class-flow': typeof AuthenticatedImportClassFlowRoute
   '/ingest': typeof AuthenticatedIngestRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/institution': typeof AuthenticatedInstitutionRoute
@@ -906,6 +915,7 @@ export interface FileRoutesById {
   '/_authenticated/daily-insights': typeof AuthenticatedDailyInsightsRoute
   '/_authenticated/exam-rubric': typeof AuthenticatedExamRubricRoute
   '/_authenticated/hebrew-calendar': typeof AuthenticatedHebrewCalendarRoute
+  '/_authenticated/import-class-flow': typeof AuthenticatedImportClassFlowRoute
   '/_authenticated/ingest': typeof AuthenticatedIngestRoute
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
   '/_authenticated/institution': typeof AuthenticatedInstitutionRoute
@@ -1011,6 +1021,7 @@ export interface FileRouteTypes {
     | '/daily-insights'
     | '/exam-rubric'
     | '/hebrew-calendar'
+    | '/import-class-flow'
     | '/ingest'
     | '/insights'
     | '/institution'
@@ -1110,6 +1121,7 @@ export interface FileRouteTypes {
     | '/daily-insights'
     | '/exam-rubric'
     | '/hebrew-calendar'
+    | '/import-class-flow'
     | '/ingest'
     | '/insights'
     | '/institution'
@@ -1213,6 +1225,7 @@ export interface FileRouteTypes {
     | '/_authenticated/daily-insights'
     | '/_authenticated/exam-rubric'
     | '/_authenticated/hebrew-calendar'
+    | '/_authenticated/import-class-flow'
     | '/_authenticated/ingest'
     | '/_authenticated/insights'
     | '/_authenticated/institution'
@@ -1485,6 +1498,13 @@ declare module '@tanstack/react-router' {
       path: '/hebrew-calendar'
       fullPath: '/hebrew-calendar'
       preLoaderRoute: typeof AuthenticatedHebrewCalendarRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/import-class-flow': {
+      id: '/_authenticated/import-class-flow'
+      path: '/import-class-flow'
+      fullPath: '/import-class-flow'
+      preLoaderRoute: typeof AuthenticatedImportClassFlowRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/ingest': {
@@ -2058,6 +2078,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDailyInsightsRoute: typeof AuthenticatedDailyInsightsRoute
   AuthenticatedExamRubricRoute: typeof AuthenticatedExamRubricRoute
   AuthenticatedHebrewCalendarRoute: typeof AuthenticatedHebrewCalendarRoute
+  AuthenticatedImportClassFlowRoute: typeof AuthenticatedImportClassFlowRoute
   AuthenticatedIngestRoute: typeof AuthenticatedIngestRoute
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
   AuthenticatedInstitutionRoute: typeof AuthenticatedInstitutionRoute
@@ -2118,6 +2139,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDailyInsightsRoute: AuthenticatedDailyInsightsRoute,
   AuthenticatedExamRubricRoute: AuthenticatedExamRubricRoute,
   AuthenticatedHebrewCalendarRoute: AuthenticatedHebrewCalendarRoute,
+  AuthenticatedImportClassFlowRoute: AuthenticatedImportClassFlowRoute,
   AuthenticatedIngestRoute: AuthenticatedIngestRoute,
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
   AuthenticatedInstitutionRoute: AuthenticatedInstitutionRoute,

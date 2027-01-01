@@ -26,6 +26,7 @@ export const NAV_TARGETS: NavTarget[] = [
   { key: "resources", label: "ספריית חומרי הוראה", path: () => "/resources", about: "חומרי לימוד ומשאבים" },
   { key: "insights", label: "תובנות", path: () => "/insights", about: "תובנות כלליות על הכיתות" },
   { key: "ingest", label: "העלאה חכמה", path: () => "/ingest", about: "ייבוא תלמידים, קבצים, הקלטות" },
+  { key: "import_class_flow", label: "ייבוא מ-Class-Flow", path: () => "/import-class-flow", about: "העברת הנתונים מקובץ הגיבוי של Class-Flow" },
   { key: "contact_sheet", label: "דף קשר", path: () => "/contact-sheet", about: "אנשי קשר של המוסד" },
   { key: "weekly_sheet", label: "דף קשר שבועי להורים", path: () => "/weekly-sheet", about: "גיליון שבועי להורים: ההספק, מבחנים, הודעות" },
   { key: "bell_schedule", label: "לוח צלצולים", path: () => "/bell-schedule", about: "שעות הצלצולים" },
