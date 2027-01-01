@@ -360,4 +360,6 @@ jobs:
             lighthouse-summary.md
             lighthouse-summary-mobile.md
             .lighthouseci/
+          # .lighthouseci is a hidden folder, which upload-artifact skips by default.
+          include-hidden-files: true
           retention-days: 30

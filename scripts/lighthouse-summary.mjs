@@ -119,7 +119,9 @@ function readJson(file, dir = LHCI_DIR) {
 }
 
 export function summaryFromDisk(thresholds, { dir = LHCI_DIR, label = "" } = {}) {
-  const manifest = readJson("manifest.json", dir);
+  // `lhci upload --target=filesystem` writes manifest.json into its outputDir
+  // (`<dir>/reports`), not into `<dir>` itself.
+  const manifest = readJson("reports/manifest.json", dir) ?? readJson("manifest.json", dir);
   if (!manifest || !manifest.length) {
     return {
       markdown: `## 🔎 Lighthouse${label ? ` — ${label}` : ""}\n\nNo Lighthouse results were produced — the collection step failed before any page was audited.\n`,
@@ -127,7 +129,9 @@ export function summaryFromDisk(thresholds, { dir = LHCI_DIR, label = "" } = {})
       failures: [],
     };
   }
-  const assertions = readJson("assertion-results.json", dir) ?? [];
+  // `lhci assert` always writes to `.lighthouseci/` in the working directory.
+  const assertions =
+    readJson("assertion-results.json", dir) ?? readJson("assertion-results.json", ".lighthouseci") ?? [];
   return buildSummary({ manifest, assertions, thresholds, label });
 }
 
