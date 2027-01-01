@@ -139,6 +139,10 @@ jobs:
 
       # Component/version inventory for every build, kept as a downloadable artifact
       # so we can diff dependency drift over time.
+      # sbom-action writes output-file without creating its folder.
+      - name: Create SBOM folder
+        run: mkdir -p sbom
+
       - name: Generate SBOM (CycloneDX + SPDX)
         uses: anchore/sbom-action@v0
         with:
