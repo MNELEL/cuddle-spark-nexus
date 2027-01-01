@@ -110,6 +110,14 @@ export const NAV_EXEMPT_ROUTES = [
   "/resources/upload-log",
   // נפתח מקישור בכרטיס "תובנות יומיות" ב-/insights
   "/review",
+  // קיצור ישן: מפנה ללשונית "מעקב יומי" בדף הכיתה
+  "/classes/$classId_/day",
+  // נפתח מדף הכיתה ומכרטיס התכנון השבועי
+  "/pacing/$classId",
+  // נפתח מהתפריט העליון ומהניווט המהיר בדף הבית
+  "/school",
+  // נפתח מרשימת המלמדים בדף בית הספר
+  "/school/teacher/$userId",
 ] as const;
 
 export function toolByPath(path: string): ToolEntry | undefined {
