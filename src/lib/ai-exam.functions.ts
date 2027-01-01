@@ -75,17 +75,22 @@ ${rubricText}
     })) || "{}";
 
     let p: Partial<ExamScanResult> = {};
-    try { p = JSON.parse(raw); } catch { /* ignore */ }
+    try { p = JSON.parse(raw); } catch { /* מטופל בהמשך: אין שאלות */ }
 
     const items: ExamRubricItem[] = Array.isArray(p.items)
-      ? p.items.slice(0, 40).map((it, i) => ({
-          id: String(it.id ?? `q${i + 1}`).slice(0, 20),
-          title: String(it.title ?? `שאלה ${i + 1}`).slice(0, 200),
-          maxPoints: Math.max(0, Math.min(1000, Number(it.maxPoints) || 0)),
-          awarded: Math.max(0, Math.min(1000, Number(it.awarded) || 0)),
-          note: it.note ? String(it.note).slice(0, 400) : undefined,
-        }))
+      ? p.items.slice(0, 40).map((it, i) => {
+          const maxPoints = Math.max(0, Math.min(1000, Number(it.maxPoints) || 0));
+          return {
+            id: String(it.id ?? `q${i + 1}`).slice(0, 20),
+            title: String(it.title ?? `שאלה ${i + 1}`).slice(0, 200),
+            maxPoints,
+            awarded: Math.max(0, Math.min(maxPoints, Number(it.awarded) || 0)),
+            note: it.note ? String(it.note).slice(0, 400) : undefined,
+          };
+        })
       : [];
+    // בלי שאלות אין ציון. עדיף הודעה ברורה מאשר "0" שעלול להישמר לתלמיד.
+    if (items.length === 0) throw new Error("לא הצלחנו לקרוא את המבחן. נסה צילום ברור יותר, של דף אחד.");
 
     const totalMax = items.reduce((s, i) => s + i.maxPoints, 0) || data.totalMax;
     const totalAwarded = items.reduce((s, i) => s + i.awarded, 0);
