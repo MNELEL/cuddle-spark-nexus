@@ -226,7 +226,6 @@ ${roster.map((s) => `${s.id} | ${s.name}`).join("\n")}`;
     for (let step = 0; step < MAX_STEPS; step++) {
       const msg = await callLovableAIChat({
         messages, tools: toolDefs,
-        model: data.image ? "google/gemini-2.5-pro" : "google/gemini-2.5-flash",
       });
       if (!msg.tool_calls?.length) { finalText = (msg.content ?? "").trim(); break; }
       messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: msg.tool_calls });

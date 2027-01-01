@@ -1,6 +1,9 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyMessage = any;
 
+/** מודל ברירת המחדל לטקסט ולתמונות. מודלים שהוצאו משימוש רשומים ב-`src/generated/ai-gateway/models.d.ts`. */
+const DEFAULT_CHAT_MODEL = "google/gemini-3.8-flash";
+
 export interface CallLovableAIParams {
   messages: AnyMessage[];
   jsonResponse?: boolean;
@@ -74,7 +77,7 @@ export async function callLovableAI(params: CallLovableAIParams): Promise<string
   }
 
   const body: Record<string, unknown> = {
-    model: params.model ?? "google/gemini-2.5-flash",
+    model: params.model ?? DEFAULT_CHAT_MODEL,
     messages: params.messages,
   };
   if (params.jsonResponse) body.response_format = { type: "json_object" };
@@ -132,7 +135,7 @@ export async function callLovableAIChat(params: {
     throw new Error(MSG_NO_KEY);
   }
   const body: Record<string, unknown> = {
-    model: params.model ?? "google/gemini-2.5-flash",
+    model: params.model ?? DEFAULT_CHAT_MODEL,
     messages: params.messages,
   };
   if (params.tools?.length) { body.tools = params.tools; body.tool_choice = "auto"; }
