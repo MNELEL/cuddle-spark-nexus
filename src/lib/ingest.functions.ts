@@ -405,7 +405,6 @@ async function regenSummaryFromTranscript(
 החזר JSON בלבד: {"title":"","summary":"","key_points":["..."]}`;
 
   const raw = await callGateway({
-    model: "google/gemini-2.5-flash",
     messages: [
       { role: "system", content: system },
       { role: "user", content: `כותרת מוצעת נוכחית: ${ctx.title || "(אין)"}\n\nתמלול (עד 40,000 תווים):\n${ctx.transcript.slice(0, 40000)}` },
@@ -460,7 +459,6 @@ async function analyzeRoster(b64: string, mime: string, fileName: string, apiKey
       ];
 
   const raw = await callGateway({
-    model: "google/gemini-2.5-flash",
     messages: [
       { role: "system", content: system },
       { role: "user", content: userContent },
@@ -590,7 +588,6 @@ async function suggestMapping(headers: string[], sampleRows: string[][], apiKey:
   let mapping: RosterTargetField[] = headers.map(() => "ignore");
   try {
     const raw = await callGateway({
-      model: "google/gemini-2.5-flash",
       messages: [
         { role: "system", content: system },
         { role: "user", content: `עמודות (${headers.length}):\n${preview}` },
@@ -756,7 +753,6 @@ ${suggestBlock}
     : [{ type: "text", text: "נתח את החומר הבא:\n\n" + safeText(b64) }];
 
   const raw = await callGateway({
-    model: "google/gemini-2.5-flash",
     messages: [{ role: "system", content: system }, { role: "user", content: userContent }],
     response_format: { type: "json_object" },
   }, apiKey);
@@ -810,7 +806,6 @@ async function analyzeLessonAudio(b64: string, mime: string, apiKey: string): Pr
 {"title":"","transcript":"","summary":"","key_points":["..."]}`;
 
   const rawStep1 = await callGateway({
-    model: "google/gemini-2.5-pro",
     messages: [
       { role: "system", content: transcribeSystem },
       { role: "user", content: [
@@ -868,7 +863,6 @@ async function generateExamQuestions(
   ].join("\n\n");
 
   const raw = await callGateway({
-    model: "google/gemini-2.5-flash",
     messages: [
       { role: "system", content: system },
       { role: "user", content: userPayload },
@@ -1347,7 +1341,6 @@ async function analyzeAuto(
     : [{ type: "text", text: "זהה, סווג וחלץ פריטים מהטקסט הבא:\n\n" + safeText(b64) }];
 
   const raw = await callGateway({
-    model: "google/gemini-2.5-flash",
     messages: [
       { role: "system", content: system },
       { role: "user", content: [

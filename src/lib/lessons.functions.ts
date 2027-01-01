@@ -215,7 +215,6 @@ export const transcribeAndSummarize = createServerFn({ method: "POST" })
     let raw = "{}";
     try {
       raw = (await callLovableAI({
-        model: "google/gemini-2.5-pro",
         messages: [
           { role: "system", content: system },
           { role: "user", content: [
@@ -396,7 +395,6 @@ export const summarizeLessonParts = createServerFn({ method: "POST" })
 {"summary":"...","key_points":["..."],"topics":["..."]}`;
 
     const raw = (await callLovableAI({
-      model: "google/gemini-2.5-pro",
       messages: [
         { role: "system", content: system },
         { role: "user", content: joined },
