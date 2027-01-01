@@ -4,7 +4,7 @@
  * desktop and throttled mobile (slow 4G + 4x CPU).
  *
  * 1. builds once (unless --skip-build / LHCI_SKIP_BUILD=1)
- * 2. serves dist/ with the real workerd runtime via `wrangler dev`
+ * 2. serves the build (.output/, or dist/ on older builds) with the real workerd runtime via `wrangler dev`
  * 3. runs `lhci autorun` per profile with its own config + thresholds
  * 4. writes a Markdown summary per profile plus a combined one for the PR
  *
@@ -12,7 +12,7 @@
  * Exits non-zero when any configured category threshold is missed.
  */
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -51,6 +51,14 @@ async function waitForServer(baseUrl, timeoutMs = 120_000) {
   return false;
 }
 
+// The Cloudflare build writes its worker config to .output/server/ (older builds used dist/server/).
+function wranglerConfig() {
+  return (
+    [".output/server/wrangler.json", "dist/server/wrangler.json"].find((p) => existsSync(p)) ??
+    ".output/server/wrangler.json"
+  );
+}
+
 function startServer(baseUrl) {
   const url = new URL(baseUrl);
   const server = spawn(
@@ -60,7 +68,7 @@ function startServer(baseUrl) {
       "wrangler",
       "dev",
       "--config",
-      "dist/server/wrangler.json",
+      wranglerConfig(),
       "--port",
       String(url.port || "4178"),
       "--ip",
@@ -80,7 +88,7 @@ async function auditProfile(profileId) {
   mkdirSync(config.lhciDir, { recursive: true });
 
   console.log(`\n=== Lighthouse ${config.label} profile ===`);
-  console.log(`→ serving dist/ on ${config.baseUrl} (workerd)…`);
+  console.log(`→ serving ${wranglerConfig()} on ${config.baseUrl} (workerd)…`);
   const server = startServer(config.baseUrl);
   const stopServer = () => {
     try {
